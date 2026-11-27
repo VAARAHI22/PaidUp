@@ -28,6 +28,15 @@ export function bankProblems(b: BankDetails, confirmAccount: string): string[] {
   return out;
 }
 
+/** Web link to PaidUp's pay page, which shows the QR code and a "Pay with UPI app" button. */
+export function payPageLink(
+  origin: string,
+  { upi, payeeName, paise, invoiceNo }: { upi: string; payeeName: string; paise: number; invoiceNo: string }
+): string {
+  const q = new URLSearchParams({ u: upi, n: payeeName.slice(0, 50), a: (paise / 100).toFixed(2), i: invoiceNo.slice(0, 30) });
+  return `${origin}/pay?${q.toString()}`;
+}
+
 /**
  * Link that UPI apps open when the QR is scanned, with the amount filled in.
  * Format follows the NPCI UPI linking spec: upi://pay?pa=...&pn=...&am=...&cu=INR&tn=...

@@ -12,6 +12,7 @@ export type ReminderInput = {
   daysOverdue: number;
   upi: string | null;
   hasBank: boolean;
+  payLink?: string; // web link that opens the QR code
 };
 
 export const TONES: { id: Tone; label: string; when: string }[] = [
@@ -38,10 +39,12 @@ const firstName = (name: string) => name.trim().split(/\s+/)[0] || "there";
 function payLine(i: ReminderInput, lang: ReminderLang): string {
   const parts: string[] = [];
   if (lang === "en") {
-    if (i.upi) parts.push(`You can pay instantly by UPI to ${i.upi}, or by scanning the QR code.`);
+    if (i.upi && i.payLink) parts.push(`Tap to pay by UPI or scan the QR code: ${i.payLink}\nUPI ID: ${i.upi}`);
+    else if (i.upi) parts.push(`You can pay instantly by UPI to ${i.upi}, or by scanning the QR code.`);
     if (i.hasBank) parts.push(i.upi ? "Bank transfer details are on the invoice too." : "Bank transfer details are on the invoice.");
   } else {
-    if (i.upi) parts.push(`आप UPI ID ${i.upi} पर या QR कोड स्कैन करके तुरंत भुगतान कर सकते हैं।`);
+    if (i.upi && i.payLink) parts.push(`UPI से भुगतान करने या QR कोड देखने के लिए यहाँ टैप करें: ${i.payLink}\nUPI ID: ${i.upi}`);
+    else if (i.upi) parts.push(`आप UPI ID ${i.upi} पर या QR कोड स्कैन करके तुरंत भुगतान कर सकते हैं।`);
     if (i.hasBank) parts.push(i.upi ? "बैंक ट्रांसफ़र की जानकारी भी इनवॉइस पर दी गई है।" : "बैंक ट्रांसफ़र की जानकारी इनवॉइस पर दी गई है।");
   }
   return parts.join(" ");

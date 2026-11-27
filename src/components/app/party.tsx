@@ -3,6 +3,7 @@
 import { Pencil } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { GSTIN_RE, PAN_RE, STATES, infoFromGstin, stateName, type Party } from "@/lib/india";
@@ -14,16 +15,20 @@ export function PartyForm({
   idPrefix,
   nameLabel,
   gstinHint = "State and PAN fill in automatically.",
+  askRegistered = false,
 }: {
   value: Party;
   onChange: (p: Party) => void;
   idPrefix: string;
   nameLabel: string;
   gstinHint?: string;
+  askRegistered?: boolean;
 }) {
   const set = (patch: Partial<Party>) => onChange({ ...value, ...patch });
   const gstinBad = value.gstin.length === 15 && !GSTIN_RE.test(value.gstin);
   const panBad = value.pan.length === 10 && !PAN_RE.test(value.pan);
+  const registered = value.registered ?? Boolean(value.gstin);
+  const showGstin = !askRegistered || registered;
 
   return (
     <div className="space-y-4">
@@ -37,8 +42,25 @@ export function PartyForm({
           autoComplete="off"
         />
       </div>
+      {askRegistered && (
+        <div className="flex min-h-12 items-center justify-between gap-4 rounded-xl bg-muted/60 p-3">
+          <div>
+            <Label htmlFor={`${idPrefix}-registered`}>Client is GST-registered</Label>
+            <p className="mt-1 text-[14px] text-muted-foreground">
+              {registered ? "Their GSTIN is required on the invoice." : "Shown as unregistered on the invoice."} GST is
+              charged either way.
+            </p>
+          </div>
+          <Switch
+            id={`${idPrefix}-registered`}
+            checked={registered}
+            onCheckedChange={(v) => set(v ? { registered: true } : { registered: false, gstin: "" })}
+          />
+        </div>
+      )}
+      {showGstin && (
       <div>
-        <Label htmlFor={`${idPrefix}-gstin`}>GSTIN (optional)</Label>
+        <Label htmlFor={`${idPrefix}-gstin`}>{askRegistered ? "Client GSTIN *" : "GSTIN (optional)"}</Label>
         <Input
           id={`${idPrefix}-gstin`}
           className="mt-2 uppercase placeholder:normal-case"
@@ -59,6 +81,7 @@ export function PartyForm({
           <p className="mt-1.5 text-[14px] text-muted-foreground">{gstinHint}</p>
         )}
       </div>
+      )}
       <div>
         <Label htmlFor={`${idPrefix}-state`}>State *</Label>
         <NativeSelect
@@ -120,12 +143,12 @@ export function PartySummary({ party, onEdit }: { party: Party; onEdit: () => vo
           Edit
         </button>
       </div>
-      {(party.gstin || party.pan) && (
+      {(party.gstin || party.pan || party.registered === false) && (
         <dl className="mt-3 grid grid-cols-[72px_1fr] gap-x-3 gap-y-1.5 border-t border-border pt-3 text-[15px]">
-          {party.gstin && (
+          {(party.gstin || party.registered === false) && (
             <>
               <dt className="text-muted-foreground">GSTIN</dt>
-              <dd className="font-medium break-all">{party.gstin}</dd>
+              <dd className="font-medium break-all">{party.gstin || "Unregistered"}</dd>
             </>
           )}
           {party.pan && (

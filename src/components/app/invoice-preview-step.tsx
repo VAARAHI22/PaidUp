@@ -221,7 +221,11 @@ function PartyBlock({ heading, party }: { heading: string; party: Party }) {
       <p className="mt-1 text-lg font-semibold break-words">{party.name}</p>
       {party.address && <p className="whitespace-pre-line text-muted-foreground">{party.address}</p>}
       <p className="text-muted-foreground">{stateName(party.state)}, India</p>
-      {party.gstin && <p className="mt-1 text-[15px]">GSTIN: {party.gstin}</p>}
+      {party.gstin ? (
+        <p className="mt-1 text-[15px]">GSTIN: {party.gstin}</p>
+      ) : (
+        party.registered === false && <p className="mt-1 text-[15px]">GSTIN: Unregistered</p>
+      )}
       {party.pan && <p className="text-[15px]">PAN: {party.pan}</p>}
     </div>
   );

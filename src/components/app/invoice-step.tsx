@@ -61,7 +61,7 @@ export function InvoiceStep({
   const [editingBy, setEditingBy] = useState(() => partyProblems(invoice.by).length > 0);
   const [clientForm, setClientForm] = useState<Party | null>(() =>
     !invoice.to && prefillClientName && !clients.some((c) => c.name === prefillClientName)
-      ? { ...emptyParty(newId("client")), name: prefillClientName }
+      ? { ...emptyParty(newId("client")), name: prefillClientName, registered: false }
       : null
   );
 
@@ -229,7 +229,8 @@ export function InvoiceStep({
                     nameLabel="Client name"
                     value={clientForm}
                     onChange={setClientForm}
-                    gstinHint="Leave empty if your client isn't GST-registered. GST is still charged as long as you have a GSTIN."
+                    gstinHint="Their state and PAN fill in automatically."
+                    askRegistered
                   />
                   <div className="mt-5 flex gap-2">
                     <Button variant="outline" className="flex-1" onClick={() => setClientForm(null)}>
@@ -252,7 +253,7 @@ export function InvoiceStep({
                     {clients.length ? "Select a client from the list" : "Add your first client"}
                   </p>
                   {clients.length > 0 && <p className="text-[14px] font-medium text-muted-foreground">OR</p>}
-                  <Button onClick={() => setClientForm(emptyParty(newId("client")))}>
+                  <Button onClick={() => setClientForm({ ...emptyParty(newId("client")), registered: false })}>
                     <UserPlus aria-hidden="true" />
                     Add new client
                   </Button>

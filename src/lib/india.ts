@@ -61,6 +61,7 @@ export type Party = {
   gstin: string;
   pan: string;
   address: string;
+  registered?: boolean; // clients only: is this client GST-registered?
 };
 
 export const emptyParty = (id = ""): Party => ({ id, name: "", state: "", gstin: "", pan: "", address: "" });
@@ -70,7 +71,8 @@ export function partyProblems(p: Party): string[] {
   const out: string[] = [];
   if (!p.name.trim()) out.push("name");
   if (!p.state) out.push("state");
-  if (p.gstin && !GSTIN_RE.test(p.gstin)) out.push("valid GSTIN");
+  if (p.registered && !p.gstin) out.push("client GSTIN");
+  else if (p.gstin && !GSTIN_RE.test(p.gstin)) out.push("valid GSTIN");
   if (p.pan && !PAN_RE.test(p.pan)) out.push("valid PAN");
   return out;
 }

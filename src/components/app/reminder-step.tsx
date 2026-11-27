@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatINR } from "@/lib/gst";
-import { upiPayLink } from "@/lib/payment";
+import { payPageLink, upiPayLink } from "@/lib/payment";
 import { makeUpiQrImage } from "@/lib/qr-image";
 import {
   TONES,
@@ -33,9 +33,26 @@ export function ReminderStep({ invoice, totalPaise }: { invoice: InvoiceDraft; t
   const [qrFile, setQrFile] = useState<File | null>(null);
 
   const upi = invoice.payment.upi;
+  const [origin] = useState(() => window.location.origin);
+  const payLink = upi
+    ? payPageLink(origin, { upi, payeeName: invoice.by.name, paise: totalPaise, invoiceNo: invoice.number })
+    : "";
+  const isLocal = /localhost|127\.0\.0\.1|192\.168\.|^https?:\/\/10\./.test(origin);
   const upiLink = upi
     ? upiPayLink({ upi, payeeName: invoice.by.name, paise: totalPaise, note: `${invoice.title} ${invoice.number}` })
     : "";
+
+  const generated = writeReminder(tone, lang, {
+    clientName: invoice.to?.name ?? "",
+    senderName: invoice.by.name,
+    invoiceNo: invoice.number,
+    amount: formatINR(totalPaise),
+    dueDate: displayDate(invoice.due),
+    daysOverdue: invoice.due ? daysBetween(invoice.due, today) : 0,
+    upi: invoice.payment.upi,
+    hasBank: Boolean(invoice.payment.bank),
+    payLink: payLink || undefined,
+  });
 
   // Prepare the QR image ahead of time so sharing opens instantly when tapped.
   useEffect(() => {
@@ -59,16 +76,6 @@ export function ReminderStep({ invoice, totalPaise }: { invoice: InvoiceDraft; t
     };
   }, [upi, upiLink, invoice.by.name, invoice.number, totalPaise]);
 
-  const generated = writeReminder(tone, lang, {
-    clientName: invoice.to?.name ?? "",
-    senderName: invoice.by.name,
-    invoiceNo: invoice.number,
-    amount: formatINR(totalPaise),
-    dueDate: displayDate(invoice.due),
-    daysOverdue: invoice.due ? daysBetween(invoice.due, today) : 0,
-    upi: invoice.payment.upi,
-    hasBank: Boolean(invoice.payment.bank),
-  });
   const message = edited ?? generated;
   const phoneOk = phone === "" || /^[6-9][0-9]{9}$/.test(phone);
   const subject = `Payment reminder: ${invoice.title} ${invoice.number}`;
@@ -214,6 +221,12 @@ export function ReminderStep({ invoice, totalPaise }: { invoice: InvoiceDraft; t
             onChange={(e) => setEdited(e.target.value)}
           />
           <p className="mt-1.5 text-[14px] text-muted-foreground">You can change any words before sending.</p>
+          {upi && isLocal && (
+            <p className="mt-1.5 text-[14px] text-muted-foreground">
+              The pay link only opens on this computer until PaidUp is online. Once it&apos;s online, clients can tap it from
+              anywhere.
+            </p>
+          )}
         </section>
 
         {upi ? (
