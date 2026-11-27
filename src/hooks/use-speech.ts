@@ -1,0 +1,78 @@
+"use client";
+
+import { useCallback, useRef, useState } from "react";
+
+// Minimal types for the browser's built-in speech recognition.
+type SpeechResult = { isFinal: boolean; 0: { transcript: string } };
+type SpeechEvent = { resultIndex: number; results: ArrayLike<SpeechResult> };
+type Recognition = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  start(): void;
+  stop(): void;
+  onresult: ((e: SpeechEvent) => void) | null;
+  onerror: ((e: { error: string }) => void) | null;
+  onend: (() => void) | null;
+};
+type RecognitionCtor = new () => Recognition;
+
+export type SpeechLang = "en-IN" | "hi-IN";
+
+/** Voice typing using the browser's speech recognition (Chrome, Edge, Safari). */
+export function useSpeech(onFinalText: (text: string) => void) {
+  const [listening, setListening] = useState(false);
+  const [interim, setInterim] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const recRef = useRef<Recognition | null>(null);
+
+  const stop = useCallback(() => {
+    recRef.current?.stop();
+  }, []);
+
+  const start = useCallback(
+    (lang: SpeechLang) => {
+      const w = window as unknown as {
+        SpeechRecognition?: RecognitionCtor;
+        webkitSpeechRecognition?: RecognitionCtor;
+      };
+      const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+      if (!Ctor) {
+        setError("Voice typing isn't available in this browser. Try Chrome or Safari, or type instead.");
+        return;
+      }
+      setError(null);
+      const rec = new Ctor();
+      rec.lang = lang;
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.onresult = (e) => {
+        let live = "";
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const r = e.results[i];
+          if (r.isFinal) onFinalText(r[0].transcript.trim());
+          else live += r[0].transcript;
+        }
+        setInterim(live);
+      };
+      rec.onerror = (e) => {
+        if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+          setError("Microphone access was blocked. Allow it in your browser settings, or type instead.");
+        } else if (e.error !== "aborted" && e.error !== "no-speech") {
+          setError("Couldn't hear that clearly. Please try again.");
+        }
+      };
+      rec.onend = () => {
+        setListening(false);
+        setInterim("");
+        recRef.current = null;
+      };
+      recRef.current = rec;
+      rec.start();
+      setListening(true);
+    },
+    [onFinalText]
+  );
+
+  return { listening, interim, error, start, stop };
+}

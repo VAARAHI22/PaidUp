@@ -1,0 +1,122 @@
+"use client";
+
+import { useState } from "react";
+import { Share2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { LogoMark } from "@/components/site/logo";
+import { calculateTotals, formatINR, toPaise } from "@/lib/gst";
+import { BottomBar } from "./app-shell";
+import type { QuoteDraft } from "./review-step";
+
+export function PreviewStep({
+  draft,
+  quoteNo,
+  date,
+  onEdit,
+  onNew,
+}: {
+  draft: QuoteDraft;
+  quoteNo: string;
+  date: string;
+  onEdit: () => void;
+  onNew: () => void;
+}) {
+  const [status, setStatus] = useState("");
+  const totals = calculateTotals(draft.items, draft.rate, draft.sameState);
+  const items = draft.items.filter((i) => toPaise(i.amount) > 0);
+  const client = draft.clientName.trim() || "Client";
+
+  async function share() {
+    const lines = [
+      `Quote ${quoteNo} for ${client}`,
+      date,
+      "",
+      ...items.map((i) => `${i.description || "Item"}: ${formatINR(toPaise(i.amount))}`),
+      ...totals.taxes.map((t) => `${t.label}: ${formatINR(t.paise)}`),
+      `Total: ${formatINR(totals.total)}`,
+      "",
+      "Valid for 15 days. Made with PaidUp.",
+    ];
+    const text = lines.join("\n");
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: `Quote ${quoteNo}`, text });
+        setStatus("");
+      } else {
+        await navigator.clipboard.writeText(text);
+        setStatus("Quote copied. Paste it into WhatsApp or email.");
+      }
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") setStatus("Couldn't share. Please try again.");
+    }
+  }
+
+  return (
+    <>
+      <main className="mx-auto w-full max-w-lg flex-1 px-4 pt-6 pb-32">
+        <article className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+          <header className="flex items-start justify-between gap-4 border-b border-border pb-4">
+            <div className="flex items-center gap-2.5">
+              <LogoMark />
+              <div>
+                <p className="font-heading text-lg font-bold leading-tight">Quote</p>
+                <p className="text-[14px] text-muted-foreground">{quoteNo}</p>
+              </div>
+            </div>
+            <p className="text-right text-[14px] text-muted-foreground">{date}</p>
+          </header>
+
+          <div className="py-4">
+            <p className="text-[14px] text-muted-foreground">Prepared for</p>
+            <p className="text-lg font-semibold">{client}</p>
+          </div>
+
+          <ul className="divide-y divide-border border-y border-border">
+            {items.map((i) => (
+              <li key={i.id} className="flex justify-between gap-4 py-3">
+                <span>{i.description || "Item"}</span>
+                <span className="shrink-0 font-medium">{formatINR(toPaise(i.amount))}</span>
+              </li>
+            ))}
+          </ul>
+
+          <div className="pt-3">
+            <div className="flex justify-between py-1 text-muted-foreground">
+              <span>Subtotal</span>
+              <span>{formatINR(totals.subtotal)}</span>
+            </div>
+            {totals.taxes.map((t) => (
+              <div key={t.label} className="flex justify-between py-1 text-muted-foreground">
+                <span>{t.label}</span>
+                <span>{formatINR(t.paise)}</span>
+              </div>
+            ))}
+            <div className="mt-2 flex items-center justify-between rounded-xl bg-brand-soft px-4 py-3">
+              <span className="font-semibold">Total</span>
+              <span className="font-heading text-2xl font-bold text-primary">{formatINR(totals.total)}</span>
+            </div>
+          </div>
+
+          <p className="mt-4 text-[14px] text-muted-foreground">Valid for 15 days.</p>
+        </article>
+
+        <p className="mt-4 min-h-6 text-center text-[15px] text-primary" aria-live="polite">
+          {status}
+        </p>
+        <Button variant="ghost" className="w-full" onClick={onNew}>
+          Start a new quote
+        </Button>
+      </main>
+
+      <BottomBar>
+        <Button variant="outline" size="lg" className="flex-1" onClick={onEdit}>
+          Edit
+        </Button>
+        <Button size="lg" className="flex-[2]" onClick={share}>
+          <Share2 aria-hidden="true" />
+          Share quote
+        </Button>
+      </BottomBar>
+    </>
+  );
+}

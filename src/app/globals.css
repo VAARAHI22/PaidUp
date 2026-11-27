@@ -2,6 +2,9 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* Dark styles only apply when we add a "dark" class (not from the Mac/phone setting). */
+@custom-variant dark (&:is(.dark *));
+
 /*
   PaidUp theme: change colours, fonts and corners here and every screen updates.
   Use them in code as Tailwind classes, e.g. bg-background, text-foreground,
@@ -33,7 +36,7 @@
   --color-on-dark-accent: var(--on-dark-accent);
   --color-on-dark-border: var(--on-dark-border);
 
-  --font-sans: var(--font-inter);
+  --font-sans: var(--font-inter), var(--font-devanagari), ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-space-grotesk);
 
   --radius-sm: calc(var(--radius) * 0.6);
