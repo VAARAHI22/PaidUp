@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, FilePlus2, Wallet } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { LogoMark } from "@/components/site/logo";
 
 /** Native-style top bar: back button (or logo) and a screen title. */
@@ -35,5 +36,45 @@ export function BottomBar({ children }: { children: React.ReactNode }) {
         {children}
       </div>
     </div>
+  );
+}
+
+export type AppTab = "new" | "payments";
+
+/** Top bar for the two main screens, with New quote / Payments tabs. */
+export function AppTabsHeader({ active, onChange }: { active: AppTab; onChange: (t: AppTab) => void }) {
+  const tabs: { id: AppTab; label: string; icon: typeof Wallet }[] = [
+    { id: "new", label: "New quote", icon: FilePlus2 },
+    { id: "payments", label: "Payments", icon: Wallet },
+  ];
+  return (
+    <header className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur print:hidden">
+      <div className="mx-auto max-w-5xl px-4">
+        <div className="flex h-14 items-center gap-2">
+          <Link href="/" aria-label="PaidUp home" className="inline-flex min-h-11 items-center gap-2">
+            <LogoMark />
+            <span className="font-heading text-lg font-bold">PaidUp</span>
+          </Link>
+        </div>
+        <div role="tablist" aria-label="Sections" className="mx-auto grid max-w-lg grid-cols-2 gap-1 rounded-full bg-muted p-1 mb-3">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={active === t.id}
+              onClick={() => onChange(t.id)}
+              className={cn(
+                "inline-flex h-11 items-center justify-center gap-2 rounded-full font-semibold transition-colors",
+                active === t.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <t.icon className="size-4" aria-hidden="true" />
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </header>
   );
 }

@@ -23,6 +23,7 @@ export const KEYS = {
   payment: "paidup-payment",
   clients: "paidup-clients",
   invoiceSeq: "paidup-invoice-seq",
+  invoices: "paidup-invoices",
 } as const;
 
 /** "2026-11-28" for a local date. */
@@ -41,4 +42,9 @@ export function addDays(iso: string, days: number): string {
 export function displayDate(iso: string): string {
   if (!iso) return "";
   return new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** Whole days from a to b ("YYYY-MM-DD"); positive if b is later. */
+export function daysBetweenIso(aIso: string, bIso: string): number {
+  return Math.round((new Date(`${bIso}T00:00:00`).getTime() - new Date(`${aIso}T00:00:00`).getTime()) / 86_400_000);
 }

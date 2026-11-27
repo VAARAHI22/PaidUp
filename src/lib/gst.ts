@@ -12,7 +12,8 @@ export type TaxLine = { label: string; paise: number };
 export type QuoteTotals = {
   subtotal: number; // paise
   taxes: TaxLine[];
-  total: number; // paise
+  roundOff: number; // paise added (+) or removed (-) to reach whole rupees
+  total: number; // paise, always whole rupees
 };
 
 /** Turn what the user typed ("12,000" or "12000.50") into paise. */
@@ -37,8 +38,10 @@ export function calculateTotals(items: LineItem[], rate: GstRate, sameState: boo
       taxes.push({ label: `IGST ${rate}%`, paise: Math.round((subtotal * rate) / 100) });
     }
   }
-  const total = subtotal + taxes.reduce((s, t) => s + t.paise, 0);
-  return { subtotal, taxes, total };
+  // Indian invoices round the final amount to the nearest rupee and show the difference.
+  const exact = subtotal + taxes.reduce((s, t) => s + t.paise, 0);
+  const total = Math.round(exact / 100) * 100;
+  return { subtotal, taxes, roundOff: total - exact, total };
 }
 
 const inr = new Intl.NumberFormat("en-IN", {
@@ -51,4 +54,9 @@ const inr = new Intl.NumberFormat("en-IN", {
 /** 2360000 paise -> "₹23,600" */
 export function formatINR(paise: number): string {
   return inr.format(paise / 100);
+}
+
+/** -27 paise -> "−₹0.27", 40 -> "+₹0.40" */
+export function formatRoundOff(paise: number): string {
+  return `${paise < 0 ? "\u2212" : "+"}${inr.format(Math.abs(paise) / 100)}`;
 }

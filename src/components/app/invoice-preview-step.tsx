@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { BellRing, Download, Share2 } from "lucide-react";
+import { Download, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { calculateTotals, formatINR, toPaise, type GstRate, type LineItem } from "@/lib/gst";
+import { calculateTotals, formatINR, formatRoundOff, toPaise, type GstRate, type LineItem } from "@/lib/gst";
 import { stateName, type Party } from "@/lib/india";
 import { upiPayLink } from "@/lib/payment";
 import { displayDate } from "@/lib/storage";
@@ -15,14 +15,12 @@ export function InvoicePreviewStep({
   invoice,
   items,
   rate,
-  onRemind,
-  onNew,
+  footer,
 }: {
   invoice: InvoiceDraft;
   items: LineItem[];
   rate: GstRate;
-  onRemind: () => void;
-  onNew: () => void;
+  footer?: React.ReactNode;
 }) {
   const [status, setStatus] = useState("");
   const tax = invoiceTax(invoice, rate);
@@ -42,6 +40,7 @@ export function InvoicePreviewStep({
       "",
       ...lines.map((i) => `${i.description || "Item"}: ${formatINR(toPaise(i.amount))}`),
       ...totals.taxes.map((t) => `${t.label}: ${formatINR(t.paise)}`),
+      ...(totals.roundOff ? [`Round off: ${formatRoundOff(totals.roundOff)}`] : []),
       `Total: ${formatINR(totals.total)}`,
       ...(upi || bank ? ["", "How to pay:"] : []),
       ...(upi ? [`UPI: ${upi}`] : []),
@@ -119,6 +118,12 @@ export function InvoicePreviewStep({
                 <span>{formatINR(t.paise)}</span>
               </div>
             ))}
+            {totals.roundOff !== 0 && (
+              <div className="flex justify-between py-1 text-muted-foreground">
+                <span>Round off</span>
+                <span>{formatRoundOff(totals.roundOff)}</span>
+              </div>
+            )}
             <div className="mt-2 flex items-center justify-between rounded-xl bg-brand-soft px-4 py-3">
               <span className="font-semibold">Total</span>
               <span className="font-heading text-2xl font-bold text-primary">{formatINR(totals.total)}</span>
@@ -168,25 +173,10 @@ export function InvoicePreviewStep({
         </article>
 
         <div className="print:hidden">
-          <div className="mt-5 flex items-center gap-4 rounded-2xl border border-border bg-card p-4">
-            <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-brand-soft text-primary">
-              <BellRing className="size-6" aria-hidden="true" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="font-semibold">Not paid yet?</p>
-              <p className="text-[15px] text-muted-foreground">Send a polite reminder in English or Hindi.</p>
-            </div>
-          </div>
-          <Button variant="secondary" size="lg" className="mt-3 w-full" onClick={onRemind}>
-            <BellRing aria-hidden="true" />
-            Write a payment reminder
-          </Button>
           <p className="mt-4 min-h-6 text-center text-[15px] text-primary" aria-live="polite">
             {status}
           </p>
-          <Button variant="ghost" className="w-full" onClick={onNew}>
-            Start a new quote
-          </Button>
+          {footer}
         </div>
       </main>
 

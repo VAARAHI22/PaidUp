@@ -1,9 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { CheckCircle2, Wallet } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { SpeechLang } from "@/hooks/use-recorder";
 import type { DraftedQuote } from "@/lib/draft";
 import { calculateTotals } from "@/lib/gst";
+import { upsertInvoice } from "@/lib/invoices";
 import { emptyParty, type Party } from "@/lib/india";
 import { emptyPayment, type PaymentDetails } from "@/lib/payment";
 import { KEYS, addDays, isoDate, load, save } from "@/lib/storage";
@@ -12,10 +15,9 @@ import { DescribeStep } from "./describe-step";
 import { InvoicePreviewStep } from "./invoice-preview-step";
 import { InvoiceStep, invoiceTax, type InvoiceDraft } from "./invoice-step";
 import { PreviewStep } from "./preview-step";
-import { ReminderStep } from "./reminder-step";
 import { ReviewStep, newItem, type AiNote, type QuoteDraft } from "./review-step";
 
-type Step = "describe" | "review" | "preview" | "invoice" | "invoice-preview" | "reminder";
+type Step = "describe" | "review" | "preview" | "invoice" | "invoice-preview";
 
 const emptyDraft = (): QuoteDraft => ({ clientName: "", sameState: true, rate: 18, items: [newItem()] });
 
@@ -28,7 +30,7 @@ function makeQuoteNo() {
 const invoiceNo = (seq: number) => `INV-${String(seq).padStart(4, "0")}`;
 
 /** The flow: describe the job, review it, preview the quote, then make and send the invoice. */
-export function QuoteMaker() {
+export function QuoteMaker({ header, onGoPayments }: { header: React.ReactNode; onGoPayments: () => void }) {
   const [step, setStep] = useState<Step>("describe");
   const [text, setText] = useState("");
   const [lang, setLang] = useState<SpeechLang>("en-IN");
@@ -104,6 +106,7 @@ export function QuoteMaker() {
     if (!invoice) {
       const today = isoDate(new Date());
       setInvoice({
+        id: `inv-${Date.now()}`,
         title: "Invoice",
         subtitle: "",
         showSubtitle: false,
@@ -125,6 +128,15 @@ export function QuoteMaker() {
     save(KEYS.payment, invoice.payment);
     const seq = load<number>(KEYS.invoiceSeq, 0);
     if (invoice.number === invoiceNo(seq + 1)) save(KEYS.invoiceSeq, seq + 1);
+    // Save it to Payments so you can track it and send reminders later.
+    const tax = invoiceTax(invoice, draft.rate);
+    upsertInvoice({
+      id: invoice.id,
+      invoice,
+      items: draft.items,
+      rate: draft.rate,
+      totalPaise: calculateTotals(draft.items, tax.rate, tax.sameState).total,
+    });
     go("invoice-preview");
   }
 
@@ -139,10 +151,10 @@ export function QuoteMaker() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex flex-1 flex-col">
       {step === "describe" && (
         <>
-          <AppHeader title="New quote" />
+          {header}
           <DescribeStep
             text={text}
             setText={setText}
@@ -189,20 +201,26 @@ export function QuoteMaker() {
             invoice={invoice}
             items={draft.items}
             rate={draft.rate}
-            onRemind={() => go("reminder")}
-            onNew={startOver}
-          />
-        </>
-      )}
-      {step === "reminder" && invoice && (
-        <>
-          <AppHeader title="Payment reminder" onBack={() => go("invoice-preview")} />
-          <ReminderStep
-            invoice={invoice}
-            totalPaise={(() => {
-              const tax = invoiceTax(invoice, draft.rate);
-              return calculateTotals(draft.items, tax.rate, tax.sameState).total;
-            })()}
+            footer={
+              <div className="mt-5 space-y-3">
+                <div className="flex items-center gap-4 rounded-2xl border border-border bg-card p-4">
+                  <CheckCircle2 className="size-8 shrink-0 text-primary" aria-hidden="true" />
+                  <div>
+                    <p className="font-semibold">Saved to Payments</p>
+                    <p className="text-[15px] text-muted-foreground">
+                      Track whether it&apos;s paid and send polite reminders from the Payments tab.
+                    </p>
+                  </div>
+                </div>
+                <Button variant="secondary" size="lg" className="w-full" onClick={onGoPayments}>
+                  <Wallet aria-hidden="true" />
+                  Go to Payments
+                </Button>
+                <Button variant="ghost" className="w-full" onClick={startOver}>
+                  Start a new quote
+                </Button>
+              </div>
+            }
           />
         </>
       )}

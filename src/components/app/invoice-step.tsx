@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { calculateTotals, formatINR, toPaise, type GstRate, type LineItem } from "@/lib/gst";
+import { calculateTotals, formatINR, formatRoundOff, toPaise, type GstRate, type LineItem } from "@/lib/gst";
 import { emptyParty, partyProblems, problemMessage, stateName, type Party } from "@/lib/india";
 import type { PaymentDetails } from "@/lib/payment";
 import { KEYS, addDays, load, save } from "@/lib/storage";
@@ -16,6 +16,7 @@ import { PartyForm, PartySummary } from "./party";
 import { PaymentSection } from "./payment-section";
 
 export type InvoiceDraft = {
+  id: string; // stays the same while editing, used to save it
   title: string;
   subtitle: string;
   showSubtitle: boolean;
@@ -327,6 +328,12 @@ export function InvoiceStep({
                 <span>{formatINR(t.paise)}</span>
               </div>
             ))}
+            {totals.roundOff !== 0 && (
+              <div className="flex justify-between py-1 text-muted-foreground">
+                <span>Round off</span>
+                <span>{formatRoundOff(totals.roundOff)}</span>
+              </div>
+            )}
             <div className="mt-1 flex justify-between text-lg font-semibold">
               <span>Total</span>
               <span>{formatINR(totals.total)}</span>

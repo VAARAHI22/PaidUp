@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { GST_RATES, calculateTotals, formatINR, type GstRate, type LineItem } from "@/lib/gst";
+import { GST_RATES, calculateTotals, formatINR, formatRoundOff, type GstRate, type LineItem } from "@/lib/gst";
 import { cn } from "@/lib/utils";
 import { BottomBar } from "./app-shell";
 
@@ -164,6 +164,12 @@ export function ReviewStep({
               <span>{formatINR(t.paise)}</span>
             </div>
           ))}
+          {totals.roundOff !== 0 && (
+            <div className="flex justify-between py-1.5 text-muted-foreground">
+              <span>Round off</span>
+              <span>{formatRoundOff(totals.roundOff)}</span>
+            </div>
+          )}
           <div className="mt-2 flex justify-between border-t border-border pt-3 text-lg font-semibold">
             <span>Total</span>
             <span>{formatINR(totals.total)}</span>

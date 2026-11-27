@@ -4,7 +4,7 @@ import { useState } from "react";
 import { FileText, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LogoMark } from "@/components/site/logo";
-import { calculateTotals, formatINR, toPaise } from "@/lib/gst";
+import { calculateTotals, formatINR, formatRoundOff, toPaise } from "@/lib/gst";
 import { BottomBar } from "./app-shell";
 import type { QuoteDraft } from "./review-step";
 
@@ -33,6 +33,7 @@ export function PreviewStep({
       "",
       ...items.map((i) => `${i.description || "Item"}: ${formatINR(toPaise(i.amount))}`),
       ...totals.taxes.map((t) => `${t.label}: ${formatINR(t.paise)}`),
+      ...(totals.roundOff ? [`Round off: ${formatRoundOff(totals.roundOff)}`] : []),
       `Total: ${formatINR(totals.total)}`,
       "",
       "Valid for 15 days. Made with PaidUp.",
@@ -91,6 +92,12 @@ export function PreviewStep({
                 <span>{formatINR(t.paise)}</span>
               </div>
             ))}
+            {totals.roundOff !== 0 && (
+              <div className="flex justify-between py-1 text-muted-foreground">
+                <span>Round off</span>
+                <span>{formatRoundOff(totals.roundOff)}</span>
+              </div>
+            )}
             <div className="mt-2 flex items-center justify-between rounded-xl bg-brand-soft px-4 py-3">
               <span className="font-semibold">Total</span>
               <span className="font-heading text-2xl font-bold text-primary">{formatINR(totals.total)}</span>

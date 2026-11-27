@@ -23,7 +23,15 @@ import { BottomBar } from "./app-shell";
 import type { InvoiceDraft } from "./invoice-step";
 import { UpiQr } from "./upi-qr";
 
-export function ReminderStep({ invoice, totalPaise }: { invoice: InvoiceDraft; totalPaise: number }) {
+export function ReminderStep({
+  invoice,
+  totalPaise,
+  onSent,
+}: {
+  invoice: InvoiceDraft;
+  totalPaise: number;
+  onSent?: (tone: Tone) => void;
+}) {
   const [today] = useState(() => isoDate(new Date()));
   const [tone, setTone] = useState<Tone>(() => suggestTone(today, invoice.due));
   const [lang, setLang] = useState<ReminderLang>("en");
@@ -83,10 +91,13 @@ export function ReminderStep({ invoice, totalPaise }: { invoice: InvoiceDraft; t
   function sendWhatsApp() {
     const to = phone && phoneOk ? `91${phone}` : "";
     window.open(`https://wa.me/${to}?text=${encodeURIComponent(message)}`, "_blank", "noopener");
+    onSent?.(tone);
+    setStatus("Reminder opened in WhatsApp. It's noted in Payments.");
   }
 
   function sendEmail() {
     window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`;
+    onSent?.(tone);
   }
 
   function saveQr() {
@@ -105,7 +116,8 @@ export function ReminderStep({ invoice, totalPaise }: { invoice: InvoiceDraft; t
     try {
       if (navigator.canShare?.(data)) {
         await navigator.share(data);
-        setStatus("");
+        onSent?.(tone);
+        setStatus("Reminder shared. It's noted in Payments.");
         return;
       }
     } catch (e) {

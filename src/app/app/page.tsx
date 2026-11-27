@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { QuoteMaker } from "@/components/app/quote-maker";
+import { PaidUpApp } from "@/components/app/paidup-app";
 
 export const metadata: Metadata = {
-  title: "PaidUp: New quote",
+  title: "PaidUp",
 };
 
 export default function AppHome() {
-  return <QuoteMaker />;
+  return <PaidUpApp />;
 }
