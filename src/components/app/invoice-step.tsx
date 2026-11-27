@@ -1,36 +1,30 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, Plus, Trash2, UserPlus, X } from "lucide-react";
+import { Pencil, Plus, UserPlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { Textarea } from "@/components/ui/textarea";
 import { calculateTotals, formatINR, toPaise, type GstRate, type LineItem } from "@/lib/gst";
-import { STATES, emptyParty, partyProblems, stateName, type Party } from "@/lib/india";
+import { emptyParty, partyProblems, stateName, type Party } from "@/lib/india";
+import type { PaymentDetails } from "@/lib/payment";
 import { KEYS, addDays, load, save } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 import { BottomBar } from "./app-shell";
-import { LogoUpload } from "./logo-upload";
 import { PartyForm, PartySummary } from "./party";
-
-export type CustomField = { id: string; label: string; value: string };
+import { PaymentSection } from "./payment-section";
 
 export type InvoiceDraft = {
   title: string;
   subtitle: string;
   showSubtitle: boolean;
   number: string;
-  po: string;
   date: string; // "2026-11-28"
   due: string; // "" = no due date
-  custom: CustomField[];
-  logo: string | null;
   by: Party;
   to: Party | null;
-  shipping: boolean;
-  ship: Party;
+  payment: PaymentDetails;
 };
 
 /** Which GST applies on an invoice, based on your GSTIN and both states. */
@@ -87,7 +81,6 @@ export function InvoiceStep({
   if (!invoice.date) missing.push("invoice date");
   if (partyProblems(invoice.by).length || editingBy) missing.push("your details");
   if (!invoice.to || partyProblems(invoice.to).length) missing.push("client");
-  if (invoice.shipping && (!invoice.ship.name.trim() || !invoice.ship.state)) missing.push("shipping details");
 
   return (
     <>
@@ -130,14 +123,11 @@ export function InvoiceStep({
           )}
         </div>
 
-        {/* Invoice details + logo */}
-        <div className="mt-8 grid gap-8 md:grid-cols-[1fr_280px] md:gap-12">
+        {/* Invoice details */}
+        <div className="mt-8 max-w-2xl">
           <div className="space-y-5">
             <Field label="Invoice No" required htmlFor="inv-no">
               <Input id="inv-no" value={invoice.number} onChange={(e) => update({ number: e.target.value })} />
-            </Field>
-            <Field label="PO Number" htmlFor="inv-po">
-              <Input id="inv-po" value={invoice.po} onChange={(e) => update({ po: e.target.value })} placeholder="Optional" />
             </Field>
             <Field label="Invoice Date" required htmlFor="inv-date">
               <Input
@@ -180,48 +170,7 @@ export function InvoiceStep({
               </div>
             </Field>
 
-            {invoice.custom.map((f, i) => (
-              <div key={f.id} className="grid gap-2 md:grid-cols-[160px_1fr] md:items-center">
-                <Input
-                  aria-label={`Custom field ${i + 1} name`}
-                  value={f.label}
-                  placeholder="Field name"
-                  onChange={(e) =>
-                    update({ custom: invoice.custom.map((x) => (x.id === f.id ? { ...x, label: e.target.value } : x)) })
-                  }
-                />
-                <div className="flex items-center gap-1">
-                  <Input
-                    aria-label={`Custom field ${i + 1} value`}
-                    value={f.value}
-                    placeholder="Value"
-                    onChange={(e) =>
-                      update({ custom: invoice.custom.map((x) => (x.id === f.id ? { ...x, value: e.target.value } : x)) })
-                    }
-                  />
-                  <button
-                    type="button"
-                    onClick={() => update({ custom: invoice.custom.filter((x) => x.id !== f.id) })}
-                    aria-label={`Remove custom field ${i + 1}`}
-                    className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-destructive"
-                  >
-                    <Trash2 className="size-5" />
-                  </button>
-                </div>
-              </div>
-            ))}
-            <Button
-              variant="ghost"
-              size="sm"
-              className="-ml-2 text-primary"
-              onClick={() => update({ custom: [...invoice.custom, { id: newId("field"), label: "", value: "" }] })}
-            >
-              <Plus aria-hidden="true" />
-              Add custom fields
-            </Button>
           </div>
-
-          <LogoUpload value={invoice.logo} onChange={(logo) => update({ logo })} />
         </div>
 
         {/* Billed by / billed to */}
@@ -307,63 +256,13 @@ export function InvoiceStep({
           </section>
         </div>
 
-        {/* Shipping */}
-        <div className="mt-6">
-          <label className="inline-flex min-h-11 cursor-pointer items-center gap-3">
-            <input
-              type="checkbox"
-              checked={invoice.shipping}
-              onChange={(e) =>
-                update({
-                  shipping: e.target.checked,
-                  ship:
-                    e.target.checked && !invoice.ship.name && invoice.to
-                      ? { ...invoice.to, id: "ship" }
-                      : invoice.ship,
-                })
-              }
-              className="size-6 accent-primary"
-            />
-            <span className="font-medium">Add shipping details</span>
-          </label>
-          {invoice.shipping && (
-            <div className="mt-3 grid gap-4 rounded-xl border border-border bg-card p-4 md:max-w-xl">
-              <div>
-                <Label htmlFor="ship-name">Ship to (name) *</Label>
-                <Input
-                  id="ship-name"
-                  className="mt-2"
-                  value={invoice.ship.name}
-                  onChange={(e) => update({ ship: { ...invoice.ship, name: e.target.value } })}
-                />
-              </div>
-              <div>
-                <Label htmlFor="ship-address">Shipping address</Label>
-                <Textarea
-                  id="ship-address"
-                  className="mt-2 min-h-24"
-                  value={invoice.ship.address}
-                  onChange={(e) => update({ ship: { ...invoice.ship, address: e.target.value } })}
-                />
-              </div>
-              <div>
-                <Label htmlFor="ship-state">State *</Label>
-                <NativeSelect
-                  id="ship-state"
-                  className="mt-2"
-                  value={invoice.ship.state}
-                  onChange={(e) => update({ ship: { ...invoice.ship, state: e.target.value } })}
-                >
-                  <option value="">Select a state</option>
-                  {STATES.map((s) => (
-                    <option key={s.code} value={s.code}>
-                      {s.name}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </div>
-            </div>
-          )}
+        {/* Payment details */}
+        <div className="mt-10">
+          <PaymentSection
+            value={invoice.payment}
+            onChange={(payment) => update({ payment })}
+            defaultHolder={invoice.by.name}
+          />
         </div>
 
         {/* Items and tax */}

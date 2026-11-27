@@ -5,9 +5,11 @@ import { Download, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { calculateTotals, formatINR, toPaise, type GstRate, type LineItem } from "@/lib/gst";
 import { stateName, type Party } from "@/lib/india";
+import { upiPayLink } from "@/lib/payment";
 import { displayDate } from "@/lib/storage";
 import { BottomBar } from "./app-shell";
 import { invoiceTax, type InvoiceDraft } from "./invoice-step";
+import { UpiQr } from "./upi-qr";
 
 export function InvoicePreviewStep({
   invoice,
@@ -25,6 +27,10 @@ export function InvoicePreviewStep({
   const totals = calculateTotals(items, tax.rate, tax.sameState);
   const lines = items.filter((i) => toPaise(i.amount) > 0);
   const to = invoice.to!;
+  const { bank, upi } = invoice.payment;
+  const upiLink = upi
+    ? upiPayLink({ upi, payeeName: invoice.by.name, paise: totals.total, note: `${invoice.title} ${invoice.number}` })
+    : "";
 
   async function share() {
     const text = [
@@ -35,6 +41,15 @@ export function InvoicePreviewStep({
       ...lines.map((i) => `${i.description || "Item"}: ${formatINR(toPaise(i.amount))}`),
       ...totals.taxes.map((t) => `${t.label}: ${formatINR(t.paise)}`),
       `Total: ${formatINR(totals.total)}`,
+      ...(upi || bank ? ["", "How to pay:"] : []),
+      ...(upi ? [`UPI: ${upi}`] : []),
+      ...(bank
+        ? [
+            `Bank: ${bank.holder}${bank.bank ? `, ${bank.bank}` : ""}`,
+            `Account no.: ${bank.account}`,
+            `IFSC: ${bank.ifsc}`,
+          ]
+        : []),
       "",
       "Thank you for your business. Made with PaidUp.",
     ].join("\n");
@@ -55,32 +70,21 @@ export function InvoicePreviewStep({
     <>
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-6 pb-32 print:max-w-none print:p-0">
         <article className="rounded-2xl border border-border bg-card p-5 sm:p-8 print:rounded-none print:border-0 print:p-0">
-          <header className="flex flex-col-reverse gap-4 border-b border-border pb-5 sm:flex-row sm:items-start sm:justify-between">
+          <header className="border-b border-border pb-5">
             <div>
               <h2 className="text-3xl font-bold">{invoice.title}</h2>
               {invoice.subtitle && <p className="mt-1 text-muted-foreground">{invoice.subtitle}</p>}
               <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[15px]">
                 <Meta label="Invoice No" value={invoice.number} />
-                {invoice.po && <Meta label="PO Number" value={invoice.po} />}
                 <Meta label="Invoice Date" value={displayDate(invoice.date)} />
                 {invoice.due && <Meta label="Due Date" value={displayDate(invoice.due)} />}
-                {invoice.custom
-                  .filter((f) => f.label.trim() && f.value.trim())
-                  .map((f) => (
-                    <Meta key={f.id} label={f.label} value={f.value} />
-                  ))}
               </dl>
             </div>
-            {invoice.logo && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={invoice.logo} alt={`${invoice.by.name} logo`} className="max-h-20 max-w-40 object-contain" />
-            )}
           </header>
 
           <div className="grid gap-4 py-5 sm:grid-cols-2">
             <PartyBlock heading="Billed By" party={invoice.by} />
             <PartyBlock heading="Billed To" party={to} />
-            {invoice.shipping && <PartyBlock heading="Shipped To" party={invoice.ship} />}
           </div>
 
           <table className="w-full border-y border-border text-left">
@@ -118,6 +122,43 @@ export function InvoicePreviewStep({
               <span className="font-heading text-2xl font-bold text-primary">{formatINR(totals.total)}</span>
             </div>
           </div>
+
+          {(upi || bank) && (
+            <section className="mt-6 rounded-xl border border-border p-4 sm:p-5 print:break-inside-avoid">
+              <h3 className="text-lg font-semibold">How to pay</h3>
+              <div className="mt-3 flex flex-col gap-5 sm:flex-row sm:items-start">
+                {upi && (
+                  <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:items-center sm:gap-4 sm:text-left">
+                    <UpiQr link={upiLink} label={`UPI QR code to pay ${formatINR(totals.total)} to ${invoice.by.name}`} />
+                    <div>
+                      <p className="font-semibold">Scan to pay {formatINR(totals.total)}</p>
+                      <p className="mt-1 text-[15px] text-muted-foreground">Google Pay, PhonePe, Paytm or any UPI app</p>
+                      <p className="mt-2 text-[15px] break-all">
+                        UPI ID: <span className="font-medium">{upi}</span>
+                      </p>
+                    </div>
+                  </div>
+                )}
+                {bank && (
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[15px] sm:border-l sm:border-border sm:pl-5">
+                    <dt className="col-span-2 mb-1 font-semibold">Bank transfer</dt>
+                    <dt className="text-muted-foreground">Name</dt>
+                    <dd className="font-medium">{bank.holder}</dd>
+                    {bank.bank && (
+                      <>
+                        <dt className="text-muted-foreground">Bank</dt>
+                        <dd className="font-medium">{bank.bank}</dd>
+                      </>
+                    )}
+                    <dt className="text-muted-foreground">Account no.</dt>
+                    <dd className="font-medium break-all">{bank.account}</dd>
+                    <dt className="text-muted-foreground">IFSC</dt>
+                    <dd className="font-medium">{bank.ifsc}</dd>
+                  </dl>
+                )}
+              </div>
+            </section>
+          )}
 
           <p className="mt-5 text-[14px] text-muted-foreground">
             Place of supply: {stateName(to.state)}.

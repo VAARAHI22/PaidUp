@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { SpeechLang } from "@/hooks/use-speech";
 import { emptyParty, type Party } from "@/lib/india";
+import { emptyPayment, type PaymentDetails } from "@/lib/payment";
 import { KEYS, addDays, isoDate, load, save } from "@/lib/storage";
 import { AppHeader } from "./app-shell";
 import { DescribeStep } from "./describe-step";
@@ -62,15 +63,11 @@ export function QuoteMaker() {
         subtitle: "",
         showSubtitle: false,
         number: invoiceNo(load<number>(KEYS.invoiceSeq, 0) + 1),
-        po: "",
         date: today,
         due: addDays(today, 15),
-        custom: [],
-        logo: load<string | null>(KEYS.logo, null),
         by: load<Party>(KEYS.business, emptyParty("me")),
         to: null,
-        shipping: false,
-        ship: emptyParty("ship"),
+        payment: load<PaymentDetails>(KEYS.payment, emptyPayment()),
       });
     }
     go("invoice");
@@ -78,9 +75,9 @@ export function QuoteMaker() {
 
   function toInvoicePreview() {
     if (!invoice) return;
-    // Remember your details, logo and the last invoice number for next time.
+    // Remember your details, payment details and the last invoice number for next time.
     save(KEYS.business, invoice.by);
-    save(KEYS.logo, invoice.logo);
+    save(KEYS.payment, invoice.payment);
     const seq = load<number>(KEYS.invoiceSeq, 0);
     if (invoice.number === invoiceNo(seq + 1)) save(KEYS.invoiceSeq, seq + 1);
     go("invoice-preview");

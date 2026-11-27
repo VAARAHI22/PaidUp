@@ -20,7 +20,7 @@ export function save(key: string, value: unknown) {
 
 export const KEYS = {
   business: "paidup-business",
-  logo: "paidup-logo",
+  payment: "paidup-payment",
   clients: "paidup-clients",
   invoiceSeq: "paidup-invoice-seq",
 } as const;
