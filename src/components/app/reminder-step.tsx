@@ -26,10 +26,12 @@ import { UpiQr } from "./upi-qr";
 export function ReminderStep({
   invoice,
   totalPaise,
+  receivedPaise = 0,
   onSent,
 }: {
   invoice: InvoiceDraft;
-  totalPaise: number;
+  totalPaise: number; // amount still owed
+  receivedPaise?: number;
   onSent?: (tone: Tone) => void;
 }) {
   const [today] = useState(() => isoDate(new Date()));
@@ -55,6 +57,7 @@ export function ReminderStep({
     senderName: invoice.by.name,
     invoiceNo: invoice.number,
     amount: formatINR(totalPaise),
+    received: receivedPaise > 0 ? formatINR(receivedPaise) : undefined,
     dueDate: displayDate(invoice.due),
     daysOverdue: invoice.due ? daysBetween(invoice.due, today) : 0,
     upi: invoice.payment.upi,
@@ -148,7 +151,8 @@ export function ReminderStep({
         <div>
           <h2 className="text-2xl font-bold">Payment reminder</h2>
           <p className="mt-1.5 text-muted-foreground">
-            For {invoice.to?.name}, {invoice.number}, {formatINR(totalPaise)}
+            For {invoice.to?.name}, {invoice.number}, {receivedPaise > 0 ? "balance " : ""}
+            {formatINR(totalPaise)}
             {invoice.due ? `, due ${displayDate(invoice.due)}` : ""}.
           </p>
         </div>

@@ -16,11 +16,13 @@ export function InvoicePreviewStep({
   items,
   rate,
   footer,
+  paidPaise = 0,
 }: {
   invoice: InvoiceDraft;
   items: LineItem[];
   rate: GstRate;
   footer?: React.ReactNode;
+  paidPaise?: number; // money already received (part payments)
 }) {
   const [status, setStatus] = useState("");
   const tax = invoiceTax(invoice, rate);
@@ -28,8 +30,9 @@ export function InvoicePreviewStep({
   const lines = items.filter((i) => toPaise(i.amount) > 0);
   const to = invoice.to!;
   const { bank, upi } = invoice.payment;
+  const due = Math.max(0, totals.total - paidPaise);
   const upiLink = upi
-    ? upiPayLink({ upi, payeeName: invoice.by.name, paise: totals.total, note: `${invoice.title} ${invoice.number}` })
+    ? upiPayLink({ upi, payeeName: invoice.by.name, paise: due, note: `${invoice.title} ${invoice.number}` })
     : "";
 
   async function share() {
@@ -42,6 +45,7 @@ export function InvoicePreviewStep({
       ...totals.taxes.map((t) => `${t.label}: ${formatINR(t.paise)}`),
       ...(totals.roundOff ? [`Round off: ${formatRoundOff(totals.roundOff)}`] : []),
       `Total: ${formatINR(totals.total)}`,
+      ...(paidPaise > 0 ? [`Received: ${formatINR(paidPaise)}`, `Balance due: ${formatINR(due)}`] : []),
       ...(upi || bank ? ["", "How to pay:"] : []),
       ...(upi ? [`UPI: ${upi}`] : []),
       ...(bank
@@ -128,17 +132,29 @@ export function InvoicePreviewStep({
               <span className="font-semibold">Total</span>
               <span className="font-heading text-2xl font-bold text-primary">{formatINR(totals.total)}</span>
             </div>
+            {paidPaise > 0 && (
+              <>
+                <div className="mt-2 flex justify-between py-1 text-muted-foreground">
+                  <span>Received</span>
+                  <span>−{formatINR(paidPaise)}</span>
+                </div>
+                <div className="flex justify-between py-1 text-lg font-semibold">
+                  <span>Balance due</span>
+                  <span>{formatINR(due)}</span>
+                </div>
+              </>
+            )}
           </div>
 
-          {(upi || bank) && (
+          {(upi || bank) && due > 0 && (
             <section className="mt-6 rounded-xl border border-border p-4 sm:p-5 print:break-inside-avoid">
               <h3 className="text-lg font-semibold">How to pay</h3>
               <div className="mt-3 flex flex-col gap-5 sm:flex-row sm:items-start">
                 {upi && (
                   <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:items-center sm:gap-4 sm:text-left">
-                    <UpiQr link={upiLink} label={`UPI QR code to pay ${formatINR(totals.total)} to ${invoice.by.name}`} />
+                    <UpiQr link={upiLink} label={`UPI QR code to pay ${formatINR(due)} to ${invoice.by.name}`} />
                     <div>
-                      <p className="font-semibold">Scan to pay {formatINR(totals.total)}</p>
+                      <p className="font-semibold">Scan to pay {formatINR(due)}</p>
                       <p className="mt-1 text-[15px] text-muted-foreground">Google Pay, PhonePe, Paytm or any UPI app</p>
                       <p className="mt-2 text-[15px] break-all">
                         UPI ID: <span className="font-medium">{upi}</span>

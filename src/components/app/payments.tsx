@@ -1,18 +1,35 @@
 "use client";
 
 import { useState } from "react";
-import { BellRing, Check, Eye, FilePlus2, RotateCcw, Users, X } from "lucide-react";
+import { BellRing, Eye, FilePlus2, IndianRupee, RotateCcw, Trash2, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatINR } from "@/lib/gst";
-import { dueStatus, loadInvoices, recordReminder, setPaid, type DueState, type SavedInvoice } from "@/lib/invoices";
+import {
+  addPayment,
+  balanceOf,
+  dueStatus,
+  loadInvoices,
+  paidOf,
+  recordReminder,
+  removePayment,
+  setPaid,
+  type DueState,
+  type SavedInvoice,
+} from "@/lib/invoices";
 import { displayDate, isoDate } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 import { AppHeader } from "./app-shell";
 import { InvoicePreviewStep } from "./invoice-preview-step";
+import { RecordPayment } from "./record-payment";
 import { ReminderStep } from "./reminder-step";
 
 type Filter = "unpaid" | "overdue" | "paid" | "all";
-type Screen = { name: "list" } | { name: "view"; id: string } | { name: "remind"; id: string; from: "list" | "view" };
+type From = "list" | "view";
+type Screen =
+  | { name: "list" }
+  | { name: "view"; id: string }
+  | { name: "remind"; id: string; from: From }
+  | { name: "record"; id: string; from: From };
 
 const badge: Record<DueState, string> = {
   overdue: "bg-destructive/10 text-destructive",
@@ -40,7 +57,7 @@ export function Payments({ header, onNewQuote }: { header: React.ReactNode; onNe
   const withStatus = list.map((inv) => ({ inv, due: dueStatus(inv, today) }));
   const unpaid = withStatus.filter((x) => x.inv.status === "unpaid");
   const overdue = unpaid.filter((x) => x.due.state === "overdue");
-  const sum = (xs: typeof withStatus) => xs.reduce((s, x) => s + x.inv.totalPaise, 0);
+  const sum = (xs: typeof withStatus) => xs.reduce((s, x) => s + balanceOf(x.inv), 0);
 
   const shown = withStatus
     .filter((x) =>
@@ -59,7 +76,7 @@ export function Payments({ header, onNewQuote }: { header: React.ReactNode; onNe
     for (const x of unpaid) {
       const name = x.inv.invoice.to?.name || "Unknown client";
       const c = m.get(name) ?? { name, total: 0, count: 0, overdue: 0 };
-      c.total += x.inv.totalPaise;
+      c.total += balanceOf(x.inv);
       c.count += 1;
       if (x.due.state === "overdue") c.overdue += 1;
       m.set(name, c);
@@ -68,6 +85,25 @@ export function Payments({ header, onNewQuote }: { header: React.ReactNode; onNe
   })();
 
   const find = (id: string) => list.find((x) => x.id === id);
+  const backTo = (from: From, id: string) => setScreen(from === "view" ? { name: "view", id } : { name: "list" });
+
+  if (screen.name === "record") {
+    const rec = find(screen.id);
+    if (rec) {
+      return (
+        <>
+          <AppHeader title="Record payment" onBack={() => backTo(screen.from, rec.id)} />
+          <RecordPayment
+            inv={rec}
+            onSave={(amount, date, method) => {
+              setList(addPayment(rec.id, amount, date, method));
+              backTo(screen.from, rec.id);
+            }}
+          />
+        </>
+      );
+    }
+  }
 
   if (screen.name === "view") {
     const rec = find(screen.id);
@@ -80,20 +116,60 @@ export function Payments({ header, onNewQuote }: { header: React.ReactNode; onNe
             invoice={rec.invoice}
             items={rec.items}
             rate={rec.rate}
+            paidPaise={paidOf(rec)}
             footer={
               <div className="mt-5 space-y-3">
-                <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4">
-                  <span className={cn("rounded-full px-3 py-1 text-[14px] font-semibold", badge[due.state])}>{due.label}</span>
-                  <Button variant="outline" size="sm" onClick={() => setList(setPaid(rec.id, rec.status !== "paid", today))}>
-                    {rec.status === "paid" ? <RotateCcw aria-hidden="true" /> : <Check aria-hidden="true" />}
-                    {rec.status === "paid" ? "Mark unpaid" : "Mark paid"}
-                  </Button>
+                <div className="rounded-2xl border border-border bg-card p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span className={cn("rounded-full px-3 py-1 text-[14px] font-semibold", badge[due.state])}>{due.label}</span>
+                    {rec.status === "paid" ? (
+                      <Button variant="outline" size="sm" onClick={() => setList(setPaid(rec.id, false, today))}>
+                        <RotateCcw aria-hidden="true" />
+                        Mark unpaid
+                      </Button>
+                    ) : (
+                      <span className="font-semibold">{formatINR(balanceOf(rec))} due</span>
+                    )}
+                  </div>
+                  {(rec.payments ?? []).length > 0 && (
+                    <div className="mt-4 border-t border-border pt-3">
+                      <p className="text-[15px] font-semibold">Payments received</p>
+                      <ul className="mt-1 divide-y divide-border">
+                        {(rec.payments ?? []).map((p) => (
+                          <li key={p.id} className="flex items-center justify-between gap-3 py-1.5">
+                            <span className="text-[15px]">
+                              {formatINR(p.amountPaise)}
+                              <span className="text-muted-foreground">
+                                {" "}
+                                · {displayDate(p.date)}
+                                {p.method ? ` · ${p.method}` : ""}
+                              </span>
+                            </span>
+                            <button
+                              type="button"
+                              aria-label={`Remove payment of ${formatINR(p.amountPaise)}`}
+                              onClick={() => setList(removePayment(rec.id, p.id))}
+                              className="inline-flex size-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-destructive"
+                            >
+                              <Trash2 className="size-5" />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </div>
                 {rec.status !== "paid" && (
-                  <Button variant="secondary" size="lg" className="w-full" onClick={() => setScreen({ name: "remind", id: rec.id, from: "view" })}>
-                    <BellRing aria-hidden="true" />
-                    Send a payment reminder
-                  </Button>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button variant="outline" size="lg" onClick={() => setScreen({ name: "record", id: rec.id, from: "view" })}>
+                      <IndianRupee aria-hidden="true" />
+                      Record payment
+                    </Button>
+                    <Button variant="secondary" size="lg" onClick={() => setScreen({ name: "remind", id: rec.id, from: "view" })}>
+                      <BellRing aria-hidden="true" />
+                      Remind
+                    </Button>
+                  </div>
                 )}
               </div>
             }
@@ -106,13 +182,14 @@ export function Payments({ header, onNewQuote }: { header: React.ReactNode; onNe
   if (screen.name === "remind") {
     const rec = find(screen.id);
     if (rec) {
-      const back = () => setScreen(screen.from === "view" ? { name: "view", id: rec.id } : { name: "list" });
+      const back = () => backTo(screen.from, rec.id);
       return (
         <>
           <AppHeader title="Payment reminder" onBack={back} />
           <ReminderStep
             invoice={rec.invoice}
-            totalPaise={rec.totalPaise}
+            totalPaise={balanceOf(rec)}
+            receivedPaise={paidOf(rec)}
             onSent={(tone) => {
               recordReminder(rec.id, tone);
               setList(loadInvoices());
@@ -271,6 +348,8 @@ export function Payments({ header, onNewQuote }: { header: React.ReactNode; onNe
                   <ul className="space-y-3">
                     {shown.map(({ inv, due }) => {
                       const last = inv.reminders[inv.reminders.length - 1];
+                      const paid = paidOf(inv);
+                      const part = paid > 0 && inv.status !== "paid";
                       return (
                         <li key={inv.id} className="rounded-2xl border border-border bg-card p-4">
                           <div className="flex items-start justify-between gap-3">
@@ -280,12 +359,22 @@ export function Payments({ header, onNewQuote }: { header: React.ReactNode; onNe
                                 {inv.invoice.number} · {displayDate(inv.invoice.date)}
                               </p>
                             </div>
-                            <p className="shrink-0 font-heading text-xl font-bold">{formatINR(inv.totalPaise)}</p>
+                            <div className="shrink-0 text-right">
+                              <p className="font-heading text-xl font-bold">
+                                {formatINR(inv.status === "paid" ? inv.totalPaise : balanceOf(inv))}
+                              </p>
+                              {part && <p className="text-[13px] text-muted-foreground">due of {formatINR(inv.totalPaise)}</p>}
+                            </div>
                           </div>
                           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
                             <span className={cn("rounded-full px-3 py-1 text-[14px] font-semibold", badge[due.state])}>
                               {due.state === "paid" && inv.paidOn ? `Paid ${displayDate(inv.paidOn)}` : due.label}
                             </span>
+                            {part && (
+                              <span className="rounded-full bg-[#fdecd2] px-3 py-1 text-[14px] font-semibold text-[#8a4600]">
+                                Part paid · {formatINR(paid)} received
+                              </span>
+                            )}
                             {last && inv.status !== "paid" && (
                               <span className="text-[14px] text-muted-foreground">
                                 Last reminder {ago(last.at)} ({last.tone[0].toUpperCase() + last.tone.slice(1)})
@@ -301,15 +390,27 @@ export function Payments({ header, onNewQuote }: { header: React.ReactNode; onNe
                             ) : (
                               <span />
                             )}
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              aria-label={inv.status === "paid" ? "Mark as unpaid" : "Mark as paid"}
-                              onClick={() => setList(setPaid(inv.id, inv.status !== "paid", today))}
-                            >
-                              {inv.status === "paid" ? <RotateCcw aria-hidden="true" /> : <Check aria-hidden="true" />}
-                              {inv.status === "paid" ? "Unpaid" : "Paid"}
-                            </Button>
+                            {inv.status === "paid" ? (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                aria-label="Mark as unpaid"
+                                onClick={() => setList(setPaid(inv.id, false, today))}
+                              >
+                                <RotateCcw aria-hidden="true" />
+                                Unpaid
+                              </Button>
+                            ) : (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                aria-label="Record a payment"
+                                onClick={() => setScreen({ name: "record", id: inv.id, from: "list" })}
+                              >
+                                <IndianRupee aria-hidden="true" />
+                                Payment
+                              </Button>
+                            )}
                             <Button variant="ghost" size="sm" onClick={() => setScreen({ name: "view", id: inv.id })}>
                               <Eye aria-hidden="true" />
                               View

@@ -7,7 +7,8 @@ export type ReminderInput = {
   clientName: string;
   senderName: string;
   invoiceNo: string;
-  amount: string; // already formatted, e.g. "₹23,600"
+  amount: string; // amount still owed, formatted, e.g. "₹23,600"
+  received?: string; // already paid, formatted (only for part payments)
   dueDate: string; // formatted, e.g. "13 Dec 2026", or "" if none
   daysOverdue: number;
   upi: string | null;
@@ -57,33 +58,39 @@ export function writeReminder(tone: Tone, lang: ReminderLang, i: ReminderInput):
 
   if (lang === "hi") {
     const due = i.dueDate ? ` (भुगतान तिथि: ${i.dueDate})` : "";
+    const inv = i.received ? `इनवॉइस ${i.invoiceNo} की बकाया राशि ${i.amount}` : `इनवॉइस ${i.invoiceNo} के ${i.amount}`;
+    const thanks = i.received ? ` आपका ${i.received} का भुगतान मिल गया है, धन्यवाद।` : "";
     const d = i.dueDate;
     const overdue = i.daysOverdue > 0;
     const today = i.daysOverdue === 0 && d;
     const body = {
-      gentle: `नमस्ते ${name} जी, आशा है आप ठीक हैं। बस एक छोटा-सा रिमाइंडर: इनवॉइस ${i.invoiceNo} के ${i.amount} का भुगतान जल्द देय है${due}।`,
+      gentle: `नमस्ते ${name} जी, आशा है आप ठीक हैं। बस एक छोटा-सा रिमाइंडर: ${inv} का भुगतान जल्द देय है${due}।`,
       firm: overdue
-        ? `नमस्ते ${name} जी, एक रिमाइंडर: इनवॉइस ${i.invoiceNo} के ${i.amount} का भुगतान ${d} को देय था। कृपया भुगतान करके बता दें।`
-        : `नमस्ते ${name} जी, एक रिमाइंडर: इनवॉइस ${i.invoiceNo} के ${i.amount} का भुगतान ${today ? "आज" : d ? `${d} तक` : "जल्द"} देय है। भुगतान हो जाने पर कृपया बता दें।`,
+        ? `नमस्ते ${name} जी, एक रिमाइंडर: ${inv} का भुगतान ${d} को देय था। कृपया भुगतान करके बता दें।`
+        : `नमस्ते ${name} जी, एक रिमाइंडर: ${inv} का भुगतान ${today ? "आज" : d ? `${d} तक` : "जल्द"} देय है। भुगतान हो जाने पर कृपया बता दें।`,
       final: overdue
-        ? `नमस्ते ${name} जी, इनवॉइस ${i.invoiceNo} के ${i.amount} का भुगतान${d ? ` ${d} को` : ""} देय था और अब ${days} दिन बीत चुके हैं। कृपया जल्द से जल्द भुगतान कर दें। अगर आप भुगतान कर चुके हैं, तो इस संदेश को नज़रअंदाज़ करें।`
-        : `नमस्ते ${name} जी, यह अंतिम रिमाइंडर है: इनवॉइस ${i.invoiceNo} के ${i.amount} का भुगतान ${today ? "आज" : d ? `${d} तक` : "जल्द"} करना है। कृपया समय पर भुगतान कर दें। अगर आप भुगतान कर चुके हैं, तो इस संदेश को नज़रअंदाज़ करें।`,
-    }[tone];
+        ? `नमस्ते ${name} जी, ${inv} का भुगतान${d ? ` ${d} को` : ""} देय था और अब ${days} दिन बीत चुके हैं। कृपया जल्द से जल्द भुगतान कर दें। अगर आप भुगतान कर चुके हैं, तो इस संदेश को नज़रअंदाज़ करें।`
+        : `नमस्ते ${name} जी, यह अंतिम रिमाइंडर है: ${inv} का भुगतान ${today ? "आज" : d ? `${d} तक` : "जल्द"} करना है। कृपया समय पर भुगतान कर दें। अगर आप भुगतान कर चुके हैं, तो इस संदेश को नज़रअंदाज़ करें।`,
+    }[tone] + thanks;
     return [body, pay, `धन्यवाद,\n${i.senderName}`].filter(Boolean).join("\n\n");
   }
 
+  const inv = i.received
+    ? `the balance of ${i.amount} on invoice ${i.invoiceNo}`
+    : `invoice ${i.invoiceNo} for ${i.amount}`;
+  const thanks = i.received ? ` Thank you for the ${i.received} already received.` : "";
   const d = i.dueDate;
   const overdue = i.daysOverdue > 0;
   const when = i.daysOverdue === 0 && d ? "today" : d ? `on ${d}` : "soon";
   const late = `${days} ${days === 1 ? "day" : "days"} overdue`;
   const body = {
-    gentle: `Hi ${name}, hope you're doing well! Just a gentle reminder that invoice ${i.invoiceNo} for ${i.amount} is due${d ? ` on ${d}` : " soon"}.`,
+    gentle: `Hi ${name}, hope you're doing well! Just a gentle reminder that ${inv} is due${d ? ` on ${d}` : " soon"}.`,
     firm: overdue
-      ? `Hi ${name}, a quick reminder that invoice ${i.invoiceNo} for ${i.amount} was due on ${d}. Please let me know once the payment is done.`
-      : `Hi ${name}, a quick reminder that invoice ${i.invoiceNo} for ${i.amount} is due ${when}. Please let me know once the payment is done.`,
+      ? `Hi ${name}, a quick reminder that ${inv} was due on ${d}. Please let me know once the payment is done.`
+      : `Hi ${name}, a quick reminder that ${inv} is due ${when}. Please let me know once the payment is done.`,
     final: overdue
-      ? `Hi ${name}, invoice ${i.invoiceNo} for ${i.amount} was due${d ? ` on ${d}` : ""} and is now ${late}. I'd be grateful if you could clear it at the earliest. If you've already paid, please ignore this message.`
-      : `Hi ${name}, this is a final reminder that invoice ${i.invoiceNo} for ${i.amount} is due ${when}. Please make sure it's cleared on time. If you've already paid, please ignore this message.`,
-  }[tone];
+      ? `Hi ${name}, ${inv} was due${d ? ` on ${d}` : ""} and is now ${late}. I'd be grateful if you could clear it at the earliest. If you've already paid, please ignore this message.`
+      : `Hi ${name}, this is a final reminder that ${inv} is due ${when}. Please make sure it's cleared on time. If you've already paid, please ignore this message.`,
+  }[tone] + thanks;
   return [body, pay, `Thank you,\n${i.senderName}`].filter(Boolean).join("\n\n");
 }
