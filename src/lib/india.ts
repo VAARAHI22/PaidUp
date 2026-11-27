@@ -61,18 +61,41 @@ export type Party = {
   gstin: string;
   pan: string;
   address: string;
-  registered?: boolean; // GST-registered? Sellers: assumed yes unless set to false. Clients: assumed no.
+  registered?: boolean; // clients only: is this client GST-registered? (Sellers always need a GSTIN.)
 };
 
 export const emptyParty = (id = ""): Party => ({ id, name: "", state: "", gstin: "", pan: "", address: "" });
+
+/** Plain-English explanation for each problem from partyProblems. */
+export function problemMessage(problem: string, p: Party): string {
+  switch (problem) {
+    case "name":
+      return "Enter a name.";
+    case "state":
+      return "Choose a state.";
+    case "your GSTIN":
+      return "Enter your GSTIN. It's needed to add GST to the invoice.";
+    case "client GSTIN":
+      return "Enter the client's GSTIN, or turn off \"Client is GST-registered\".";
+    case "valid GSTIN":
+      return p.gstin.length !== 15
+        ? `GSTIN must be 15 characters. You've entered ${p.gstin.length}.`
+        : "This GSTIN doesn't look right. Please check it (e.g. 36ABCDE1234F1Z5).";
+    case "valid PAN":
+      return `PAN must be 10 characters like ABCDE1234F. You've entered ${p.pan.length}.`;
+    default:
+      return problem;
+  }
+}
 
 /** What's missing or wrong in a party's details (empty list = all good). */
 export function partyProblems(p: Party, role: "seller" | "client" = "client"): string[] {
   const out: string[] = [];
   if (!p.name.trim()) out.push("name");
   if (!p.state) out.push("state");
-  const registered = role === "seller" ? p.registered !== false : p.registered === true;
-  if (registered && !p.gstin) out.push(role === "seller" ? "your GSTIN" : "client GSTIN");
+  // You always need a GSTIN (GST is always added). A client needs one only if they're registered.
+  const needsGstin = role === "seller" || p.registered === true;
+  if (needsGstin && !p.gstin) out.push(role === "seller" ? "your GSTIN" : "client GSTIN");
   else if (p.gstin && !GSTIN_RE.test(p.gstin)) out.push("valid GSTIN");
   if (p.pan && !PAN_RE.test(p.pan)) out.push("valid PAN");
   return out;

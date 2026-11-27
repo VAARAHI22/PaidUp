@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { calculateTotals, formatINR, toPaise, type GstRate, type LineItem } from "@/lib/gst";
-import { emptyParty, partyProblems, stateName, type Party } from "@/lib/india";
+import { emptyParty, partyProblems, problemMessage, stateName, type Party } from "@/lib/india";
 import type { PaymentDetails } from "@/lib/payment";
 import { KEYS, addDays, load, save } from "@/lib/storage";
 import { cn } from "@/lib/utils";
@@ -29,10 +29,9 @@ export type InvoiceDraft = {
 
 /** Which GST applies on an invoice, based on your GSTIN and both states. */
 export function invoiceTax(inv: InvoiceDraft, rate: GstRate) {
-  // You charge GST when you're GST-registered (your GSTIN is then required).
-  const registered = inv.by.registered !== false && Boolean(inv.by.gstin);
+  // GST is always added at the quote's rate, whether or not the client is registered.
   const sameState = !inv.to || inv.by.state === inv.to.state;
-  return { registered, sameState, rate: registered ? rate : (0 as GstRate) };
+  return { registered: true, sameState, rate };
 }
 
 let uid = 1;
@@ -62,6 +61,8 @@ export function InvoiceStep({
   const [editingBy, setEditingBy] = useState(() => partyProblems(invoice.by, "seller").length > 0);
   // Billed To always starts on "select from the list or add a new client".
   const [clientForm, setClientForm] = useState<Party | null>(null);
+  const [byTried, setByTried] = useState(false);
+  const [clientTried, setClientTried] = useState(false);
 
   const tax = invoiceTax(invoice, rate);
   const totals = calculateTotals(items, tax.rate, tax.sameState);
@@ -188,10 +189,16 @@ export function InvoiceStep({
                     value={invoice.by}
                     onChange={(by) => update({ by })}
                   />
+                  <Problems show={byTried} problems={partyProblems(invoice.by, "seller")} party={invoice.by} />
                   <Button
                     className="mt-5 w-full"
-                    disabled={partyProblems(invoice.by, "seller").length > 0}
-                    onClick={() => setEditingBy(false)}
+                    onClick={() => {
+                      setByTried(true);
+                      if (partyProblems(invoice.by, "seller").length === 0) {
+                        setEditingBy(false);
+                        setByTried(false);
+                      }
+                    }}
                   >
                     Save my details
                   </Button>
@@ -232,14 +239,27 @@ export function InvoiceStep({
                     gstinHint="Their state and PAN fill in automatically."
                     askRegistered
                   />
+                  <Problems show={clientTried} problems={partyProblems(clientForm)} party={clientForm} />
                   <div className="mt-5 flex gap-2">
-                    <Button variant="outline" className="flex-1" onClick={() => setClientForm(null)}>
+                    <Button
+                      variant="outline"
+                      className="flex-1"
+                      onClick={() => {
+                        setClientForm(null);
+                        setClientTried(false);
+                      }}
+                    >
                       Cancel
                     </Button>
                     <Button
                       className="flex-[2]"
-                      disabled={partyProblems(clientForm).length > 0}
-                      onClick={() => saveClient(clientForm)}
+                      onClick={() => {
+                        setClientTried(true);
+                        if (partyProblems(clientForm).length === 0) {
+                          saveClient(clientForm);
+                          setClientTried(false);
+                        }
+                      }}
                     >
                       Save client
                     </Button>
@@ -313,9 +333,7 @@ export function InvoiceStep({
             </div>
           </div>
           <p className="mt-3 text-[14px] text-muted-foreground">
-            {!tax.registered
-              ? "You've marked yourself as not GST-registered, so no GST is added. To add GST, tap Edit in Billed By and turn on \"I'm GST-registered\"."
-              : invoice.to
+            {invoice.to
                 ? `Place of supply: ${stateName(invoice.to.state)}. ${tax.sameState ? "CGST + SGST (same state)." : "IGST (different state)."}`
                 : "Select a client to work out CGST + SGST or IGST."}
           </p>
@@ -333,6 +351,17 @@ export function InvoiceStep({
         </div>
       </BottomBar>
     </>
+  );
+}
+
+function Problems({ show, problems, party }: { show: boolean; problems: string[]; party: Party }) {
+  if (!show || problems.length === 0) return null;
+  return (
+    <ul role="alert" className="mt-4 space-y-1 rounded-lg bg-destructive/5 p-3 text-[14px] text-destructive">
+      {problems.map((p) => (
+        <li key={p}>{problemMessage(p, party)}</li>
+      ))}
+    </ul>
   );
 }
 

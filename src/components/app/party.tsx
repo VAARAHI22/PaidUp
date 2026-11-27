@@ -29,9 +29,10 @@ export function PartyForm({
   const set = (patch: Partial<Party>) => onChange({ ...value, ...patch });
   const gstinBad = value.gstin.length === 15 && !GSTIN_RE.test(value.gstin);
   const panBad = value.pan.length === 10 && !PAN_RE.test(value.pan);
-  const registered = role === "seller" ? value.registered !== false : (value.registered ?? Boolean(value.gstin));
   const seller = role === "seller";
-  const showGstin = !askRegistered || registered;
+  const registered = value.registered ?? Boolean(value.gstin);
+  const showGstin = seller || !askRegistered || registered;
+  const len = value.gstin.length;
 
   return (
     <div className="space-y-4">
@@ -45,16 +46,13 @@ export function PartyForm({
           autoComplete="off"
         />
       </div>
-      {askRegistered && (
+      {askRegistered && !seller && (
         <div className="flex min-h-12 items-center justify-between gap-4 rounded-xl bg-muted/60 p-3">
           <div>
-            <Label htmlFor={`${idPrefix}-registered`}>{seller ? "I'm GST-registered" : "Client is GST-registered"}</Label>
+            <Label htmlFor={`${idPrefix}-registered`}>Client is GST-registered</Label>
             <p className="mt-1 text-[14px] text-muted-foreground">
-              {seller
-                ? registered
-                  ? "Your GSTIN is required. GST is added to the invoice with the full breakdown."
-                  : "No GST will be added. Only GST-registered sellers can charge GST."
-                : `${registered ? "Their GSTIN is required on the invoice." : "Shown as unregistered on the invoice."} GST is charged either way.`}
+              {registered ? "Their GSTIN is required on the invoice." : "Shown as unregistered on the invoice."} GST is
+              added either way.
             </p>
           </div>
           <Switch
@@ -67,7 +65,7 @@ export function PartyForm({
       {showGstin && (
       <div>
         <Label htmlFor={`${idPrefix}-gstin`}>
-          {askRegistered ? (seller ? "Your GSTIN *" : "Client GSTIN *") : "GSTIN (optional)"}
+          {seller ? "Your GSTIN *" : askRegistered ? "Client GSTIN *" : "GSTIN (optional)"}
         </Label>
         <Input
           id={`${idPrefix}-gstin`}
@@ -78,13 +76,20 @@ export function PartyForm({
           onChange={(e) => {
             const gstin = e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, "");
             const info = infoFromGstin(gstin);
-            set(info ? { gstin, state: info.state || value.state, pan: info.pan } : { gstin });
+            // The first 2 digits are the state code: fill the state as soon as they're typed.
+            const code = gstin.slice(0, 2);
+            const codeState = /^[0-9]{2}$/.test(code) && stateName(code) ? code : "";
+            set(info ? { gstin, state: info.state || value.state, pan: info.pan } : { gstin, state: codeState || value.state });
           }}
           placeholder="15 characters"
           autoComplete="off"
         />
         {gstinBad ? (
           <p className="mt-1.5 text-[14px] text-destructive">This GSTIN doesn&apos;t look right. Please check it.</p>
+        ) : len > 0 && len < 15 ? (
+          <p className="mt-1.5 text-[14px] text-muted-foreground">
+            {len} of 15 characters. {15 - len} more to go.
+          </p>
         ) : (
           <p className="mt-1.5 text-[14px] text-muted-foreground">{gstinHint}</p>
         )}

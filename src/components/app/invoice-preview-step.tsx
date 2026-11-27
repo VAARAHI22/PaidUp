@@ -164,7 +164,6 @@ export function InvoicePreviewStep({
 
           <p className="mt-5 text-[14px] text-muted-foreground">
             Place of supply: {stateName(to.state)}.
-            {!tax.registered && " Supplier is not registered under GST."}
           </p>
         </article>
 
