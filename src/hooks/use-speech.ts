@@ -36,6 +36,12 @@ export function useSpeech(onFinalText: (text: string) => void) {
         SpeechRecognition?: RecognitionCtor;
         webkitSpeechRecognition?: RecognitionCtor;
       };
+      if (!window.isSecureContext) {
+        setError(
+          "Voice typing needs a secure connection. On this computer, open localhost:3000/app. On your phone, it works once PaidUp is online. You can type for now."
+        );
+        return;
+      }
       const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
       if (!Ctor) {
         setError("Voice typing isn't available in this browser. Try Chrome or Safari, or type instead.");
@@ -58,6 +64,8 @@ export function useSpeech(onFinalText: (text: string) => void) {
       rec.onerror = (e) => {
         if (e.error === "not-allowed" || e.error === "service-not-allowed") {
           setError("Microphone access was blocked. Allow it in your browser settings, or type instead.");
+        } else if (e.error === "network") {
+          setError("Voice typing needs an internet connection. Please check it and try again.");
         } else if (e.error !== "aborted" && e.error !== "no-speech") {
           setError("Couldn't hear that clearly. Please try again.");
         }
@@ -68,8 +76,13 @@ export function useSpeech(onFinalText: (text: string) => void) {
         recRef.current = null;
       };
       recRef.current = rec;
-      rec.start();
-      setListening(true);
+      try {
+        rec.start();
+        setListening(true);
+      } catch {
+        recRef.current = null;
+        setError("Couldn't start voice typing. Please try again, or type instead.");
+      }
     },
     [onFinalText]
   );
