@@ -21,13 +21,17 @@ export function newItem(description = ""): LineItem {
   return { id: `item-${nextId++}`, description, amount: "" };
 }
 
+export type AiNote = { ok: boolean; message: string } | null;
+
 export function ReviewStep({
   draft,
   setDraft,
+  aiNote,
   onNext,
 }: {
   draft: QuoteDraft;
   setDraft: (d: QuoteDraft) => void;
+  aiNote: AiNote;
   onNext: () => void;
 }) {
   const totals = calculateTotals(draft.items, draft.rate, draft.sameState);
@@ -38,12 +42,21 @@ export function ReviewStep({
   return (
     <>
       <main className="mx-auto w-full max-w-lg flex-1 space-y-6 px-4 pt-6 pb-32">
-        <div className="flex gap-3 rounded-xl bg-brand-soft p-4 text-[15px] text-foreground">
-          <Sparkles className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
-          <p>
-            Automatic drafting by AI is coming next. For now, check the details below and add your prices.
-          </p>
-        </div>
+        {aiNote && (
+          <div
+            role={aiNote.ok ? undefined : "alert"}
+            className={cn(
+              "flex gap-3 rounded-xl p-4 text-[15px] text-foreground",
+              aiNote.ok ? "bg-brand-soft" : "border border-destructive/30 bg-card"
+            )}
+          >
+            <Sparkles
+              className={cn("mt-0.5 size-5 shrink-0", aiNote.ok ? "text-primary" : "text-destructive")}
+              aria-hidden="true"
+            />
+            <p>{aiNote.message}</p>
+          </div>
+        )}
 
         <section className="space-y-4 rounded-xl border border-border bg-card p-4">
           <h2 className="text-lg font-semibold">Client</h2>

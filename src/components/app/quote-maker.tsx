@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { SpeechLang } from "@/hooks/use-speech";
+import type { DraftedQuote } from "@/lib/draft";
 import { calculateTotals } from "@/lib/gst";
 import { emptyParty, type Party } from "@/lib/india";
 import { emptyPayment, type PaymentDetails } from "@/lib/payment";
@@ -12,7 +13,7 @@ import { InvoicePreviewStep } from "./invoice-preview-step";
 import { InvoiceStep, invoiceTax, type InvoiceDraft } from "./invoice-step";
 import { PreviewStep } from "./preview-step";
 import { ReminderStep } from "./reminder-step";
-import { ReviewStep, newItem, type QuoteDraft } from "./review-step";
+import { ReviewStep, newItem, type AiNote, type QuoteDraft } from "./review-step";
 
 type Step = "describe" | "review" | "preview" | "invoice" | "invoice-preview" | "reminder";
 
@@ -35,16 +36,55 @@ export function QuoteMaker() {
   const [quote, setQuote] = useState({ no: "", date: "" });
   const [invoice, setInvoice] = useState<InvoiceDraft | null>(null);
   const [returnTo, setReturnTo] = useState<Step>("preview");
+  const [drafting, setDrafting] = useState(false);
+  const [draftedFrom, setDraftedFrom] = useState("");
+  const [aiNote, setAiNote] = useState<AiNote>(null);
 
   function go(next: Step) {
     setStep(next);
     window.scrollTo(0, 0);
   }
 
-  function toReview() {
-    // Until AI drafting is connected, start the first item with the job description.
-    const untouched = draft.items.length === 1 && !draft.items[0].description && !draft.items[0].amount;
-    if (untouched) setDraft({ ...draft, items: [newItem(text.trim())] });
+  async function toReview() {
+    const job = text.trim();
+    // Same description as last time: keep the user's edits.
+    if (job === draftedFrom) {
+      go("review");
+      return;
+    }
+    setDrafting(true);
+    try {
+      const res = await fetch("/api/draft-quote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: job }),
+      });
+      const data = (await res.json()) as DraftedQuote & { error?: string };
+      if (!res.ok || data.error) throw new Error(data.error || "The AI couldn't draft this right now.");
+      setDraft({
+        ...draft,
+        clientName: data.clientName || draft.clientName,
+        rate: data.gstRate ?? draft.rate,
+        items: data.items.map((i) => ({ ...newItem(i.description), amount: i.amount ? String(i.amount) : "" })),
+      });
+      const missingPrice = data.items.some((i) => !i.amount);
+      setAiNote({
+        ok: true,
+        message: missingPrice
+          ? "Drafted by Sarvam AI. Some prices weren't mentioned, so please add them below."
+          : "Drafted by Sarvam AI from your description. Please check the details before creating the quote.",
+      });
+    } catch (e) {
+      // Fall back: start with the description as the first item so the user can carry on.
+      setDraft({ ...draft, items: [newItem(job.slice(0, 120))] });
+      setAiNote({
+        ok: false,
+        message: `${e instanceof Error ? e.message : "The AI couldn't draft this."} You can fill in the details yourself below.`,
+      });
+    } finally {
+      setDraftedFrom(job);
+      setDrafting(false);
+    }
     go("review");
   }
 
@@ -90,6 +130,8 @@ export function QuoteMaker() {
     setDraft(emptyDraft());
     setQuote({ no: "", date: "" });
     setInvoice(null);
+    setDraftedFrom("");
+    setAiNote(null);
     go("describe");
   }
 
@@ -98,13 +140,20 @@ export function QuoteMaker() {
       {step === "describe" && (
         <>
           <AppHeader title="New quote" />
-          <DescribeStep text={text} setText={setText} lang={lang} setLang={setLang} onNext={toReview} />
+          <DescribeStep
+            text={text}
+            setText={setText}
+            lang={lang}
+            setLang={setLang}
+            drafting={drafting}
+            onNext={toReview}
+          />
         </>
       )}
       {step === "review" && (
         <>
           <AppHeader title="Check the details" onBack={() => go(returnTo === "invoice" ? "invoice" : "describe")} />
-          <ReviewStep draft={draft} setDraft={setDraft} onNext={toPreview} />
+          <ReviewStep draft={draft} setDraft={setDraft} aiNote={aiNote} onNext={toPreview} />
         </>
       )}
       {step === "preview" && (

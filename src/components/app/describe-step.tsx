@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
-import { Mic, Square } from "lucide-react";
+import { Loader2, Mic, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -19,12 +19,14 @@ export function DescribeStep({
   setText,
   lang,
   setLang,
+  drafting,
   onNext,
 }: {
   text: string;
   setText: (fn: (prev: string) => string) => void;
   lang: SpeechLang;
   setLang: (l: SpeechLang) => void;
+  drafting: boolean;
   onNext: () => void;
 }) {
   const append = useCallback(
@@ -121,8 +123,15 @@ export function DescribeStep({
       </main>
 
       <BottomBar>
-        <Button size="lg" className="w-full" disabled={!text.trim() || listening} onClick={onNext}>
-          Draft quote
+        <Button size="lg" className="w-full" disabled={!text.trim() || listening || drafting} onClick={onNext}>
+          {drafting ? (
+            <>
+              <Loader2 className="animate-spin" aria-hidden="true" />
+              Drafting with AI…
+            </>
+          ) : (
+            "Draft quote"
+          )}
         </Button>
       </BottomBar>
     </>
