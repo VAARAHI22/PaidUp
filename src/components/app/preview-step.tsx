@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Share2 } from "lucide-react";
+import { FileText, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LogoMark } from "@/components/site/logo";
 import { calculateTotals, formatINR, toPaise } from "@/lib/gst";
@@ -12,13 +12,13 @@ export function PreviewStep({
   draft,
   quoteNo,
   date,
-  onEdit,
+  onInvoice,
   onNew,
 }: {
   draft: QuoteDraft;
   quoteNo: string;
   date: string;
-  onEdit: () => void;
+  onInvoice: () => void;
   onNew: () => void;
 }) {
   const [status, setStatus] = useState("");
@@ -109,12 +109,13 @@ export function PreviewStep({
       </main>
 
       <BottomBar>
-        <Button variant="outline" size="lg" className="flex-1" onClick={onEdit}>
-          Edit
-        </Button>
-        <Button size="lg" className="flex-[2]" onClick={share}>
+        <Button variant="outline" size="lg" className="flex-1" onClick={share}>
           <Share2 aria-hidden="true" />
-          Share quote
+          Share
+        </Button>
+        <Button size="lg" className="flex-[2]" onClick={onInvoice}>
+          <FileText aria-hidden="true" />
+          Make invoice
         </Button>
       </BottomBar>
     </>

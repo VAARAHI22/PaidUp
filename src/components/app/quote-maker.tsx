@@ -2,12 +2,16 @@
 
 import { useState } from "react";
 import type { SpeechLang } from "@/hooks/use-speech";
+import { emptyParty, type Party } from "@/lib/india";
+import { KEYS, addDays, isoDate, load, save } from "@/lib/storage";
 import { AppHeader } from "./app-shell";
 import { DescribeStep } from "./describe-step";
+import { InvoicePreviewStep } from "./invoice-preview-step";
+import { InvoiceStep, type InvoiceDraft } from "./invoice-step";
 import { PreviewStep } from "./preview-step";
 import { ReviewStep, newItem, type QuoteDraft } from "./review-step";
 
-type Step = "describe" | "review" | "preview";
+type Step = "describe" | "review" | "preview" | "invoice" | "invoice-preview";
 
 const emptyDraft = (): QuoteDraft => ({ clientName: "", sameState: true, rate: 18, items: [newItem()] });
 
@@ -17,13 +21,17 @@ function makeQuoteNo() {
   return `Q-${ymd}-${Math.floor(100 + Math.random() * 900)}`;
 }
 
-/** The quote flow: describe the job, review the details, then preview and share. */
+const invoiceNo = (seq: number) => `INV-${String(seq).padStart(4, "0")}`;
+
+/** The flow: describe the job, review it, preview the quote, then make and send the invoice. */
 export function QuoteMaker() {
   const [step, setStep] = useState<Step>("describe");
   const [text, setText] = useState("");
   const [lang, setLang] = useState<SpeechLang>("en-IN");
   const [draft, setDraft] = useState<QuoteDraft>(emptyDraft);
   const [quote, setQuote] = useState({ no: "", date: "" });
+  const [invoice, setInvoice] = useState<InvoiceDraft | null>(null);
+  const [returnTo, setReturnTo] = useState<Step>("preview");
 
   function go(next: Step) {
     setStep(next);
@@ -42,13 +50,47 @@ export function QuoteMaker() {
       no: quote.no || makeQuoteNo(),
       date: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }),
     });
-    go("preview");
+    go(returnTo === "invoice" ? "invoice" : "preview");
+    setReturnTo("preview");
+  }
+
+  function toInvoice() {
+    if (!invoice) {
+      const today = isoDate(new Date());
+      setInvoice({
+        title: "Invoice",
+        subtitle: "",
+        showSubtitle: false,
+        number: invoiceNo(load<number>(KEYS.invoiceSeq, 0) + 1),
+        po: "",
+        date: today,
+        due: addDays(today, 15),
+        custom: [],
+        logo: load<string | null>(KEYS.logo, null),
+        by: load<Party>(KEYS.business, emptyParty("me")),
+        to: null,
+        shipping: false,
+        ship: emptyParty("ship"),
+      });
+    }
+    go("invoice");
+  }
+
+  function toInvoicePreview() {
+    if (!invoice) return;
+    // Remember your details, logo and the last invoice number for next time.
+    save(KEYS.business, invoice.by);
+    save(KEYS.logo, invoice.logo);
+    const seq = load<number>(KEYS.invoiceSeq, 0);
+    if (invoice.number === invoiceNo(seq + 1)) save(KEYS.invoiceSeq, seq + 1);
+    go("invoice-preview");
   }
 
   function startOver() {
     setText("");
     setDraft(emptyDraft());
     setQuote({ no: "", date: "" });
+    setInvoice(null);
     go("describe");
   }
 
@@ -62,14 +104,37 @@ export function QuoteMaker() {
       )}
       {step === "review" && (
         <>
-          <AppHeader title="Check the details" onBack={() => go("describe")} />
+          <AppHeader title="Check the details" onBack={() => go(returnTo === "invoice" ? "invoice" : "describe")} />
           <ReviewStep draft={draft} setDraft={setDraft} onNext={toPreview} />
         </>
       )}
       {step === "preview" && (
         <>
           <AppHeader title="Your quote" onBack={() => go("review")} />
-          <PreviewStep draft={draft} quoteNo={quote.no} date={quote.date} onEdit={() => go("review")} onNew={startOver} />
+          <PreviewStep draft={draft} quoteNo={quote.no} date={quote.date} onInvoice={toInvoice} onNew={startOver} />
+        </>
+      )}
+      {step === "invoice" && invoice && (
+        <>
+          <AppHeader title="New invoice" onBack={() => go("preview")} />
+          <InvoiceStep
+            invoice={invoice}
+            setInvoice={setInvoice}
+            items={draft.items}
+            rate={draft.rate}
+            prefillClientName={draft.clientName.trim()}
+            onEditItems={() => {
+              setReturnTo("invoice");
+              go("review");
+            }}
+            onNext={toInvoicePreview}
+          />
+        </>
+      )}
+      {step === "invoice-preview" && invoice && (
+        <>
+          <AppHeader title="Your invoice" onBack={() => go("invoice")} />
+          <InvoicePreviewStep invoice={invoice} items={draft.items} rate={draft.rate} onNew={startOver} />
         </>
       )}
     </div>

@@ -108,3 +108,13 @@
     @apply font-heading tracking-tight;
   }
 }
+
+/* Printing / Save as PDF: plain white page */
+@media print {
+  body {
+    background: #ffffff;
+  }
+  @page {
+    margin: 16mm;
+  }
+}
