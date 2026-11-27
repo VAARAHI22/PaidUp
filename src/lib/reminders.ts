@@ -38,10 +38,10 @@ const firstName = (name: string) => name.trim().split(/\s+/)[0] || "there";
 function payLine(i: ReminderInput, lang: ReminderLang): string {
   const parts: string[] = [];
   if (lang === "en") {
-    if (i.upi) parts.push(`You can pay instantly by UPI to ${i.upi}, or scan the QR code on the invoice.`);
+    if (i.upi) parts.push(`You can pay instantly by UPI to ${i.upi}, or by scanning the QR code.`);
     if (i.hasBank) parts.push(i.upi ? "Bank transfer details are on the invoice too." : "Bank transfer details are on the invoice.");
   } else {
-    if (i.upi) parts.push(`आप UPI ID ${i.upi} पर या इनवॉइस पर दिए QR कोड को स्कैन करके तुरंत भुगतान कर सकते हैं।`);
+    if (i.upi) parts.push(`आप UPI ID ${i.upi} पर या QR कोड स्कैन करके तुरंत भुगतान कर सकते हैं।`);
     if (i.hasBank) parts.push(i.upi ? "बैंक ट्रांसफ़र की जानकारी भी इनवॉइस पर दी गई है।" : "बैंक ट्रांसफ़र की जानकारी इनवॉइस पर दी गई है।");
   }
   return parts.join(" ");

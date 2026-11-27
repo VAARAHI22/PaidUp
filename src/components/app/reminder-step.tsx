@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
-import { Copy, Mail, MessageCircle } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Copy, Download, Mail, MessageCircle, QrCode, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatINR } from "@/lib/gst";
+import { upiPayLink } from "@/lib/payment";
+import { makeUpiQrImage } from "@/lib/qr-image";
 import {
   TONES,
   daysBetween,
@@ -19,6 +21,7 @@ import { displayDate, isoDate } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 import { BottomBar } from "./app-shell";
 import type { InvoiceDraft } from "./invoice-step";
+import { UpiQr } from "./upi-qr";
 
 export function ReminderStep({ invoice, totalPaise }: { invoice: InvoiceDraft; totalPaise: number }) {
   const [today] = useState(() => isoDate(new Date()));
@@ -27,6 +30,34 @@ export function ReminderStep({ invoice, totalPaise }: { invoice: InvoiceDraft; t
   const [edited, setEdited] = useState<string | null>(null);
   const [phone, setPhone] = useState("");
   const [status, setStatus] = useState("");
+  const [qrFile, setQrFile] = useState<File | null>(null);
+
+  const upi = invoice.payment.upi;
+  const upiLink = upi
+    ? upiPayLink({ upi, payeeName: invoice.by.name, paise: totalPaise, note: `${invoice.title} ${invoice.number}` })
+    : "";
+
+  // Prepare the QR image ahead of time so sharing opens instantly when tapped.
+  useEffect(() => {
+    if (!upi || !upiLink) return;
+    let cancelled = false;
+    makeUpiQrImage({
+      link: upiLink,
+      payeeName: invoice.by.name,
+      amountText: formatINR(totalPaise),
+      upi,
+      invoiceNo: invoice.number,
+    })
+      .then((blob) => {
+        if (!cancelled) setQrFile(new File([blob], `PaidUp-${invoice.number}-UPI-QR.png`, { type: "image/png" }));
+      })
+      .catch(() => {
+        if (!cancelled) setQrFile(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [upi, upiLink, invoice.by.name, invoice.number, totalPaise]);
 
   const generated = writeReminder(tone, lang, {
     clientName: invoice.to?.name ?? "",
@@ -49,6 +80,38 @@ export function ReminderStep({ invoice, totalPaise }: { invoice: InvoiceDraft; t
 
   function sendEmail() {
     window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`;
+  }
+
+  function saveQr() {
+    if (!qrFile) return;
+    const url = URL.createObjectURL(qrFile);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = qrFile.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function shareWithQr() {
+    if (!qrFile) return;
+    const data = { files: [qrFile], text: message, title: subject };
+    try {
+      if (navigator.canShare?.(data)) {
+        await navigator.share(data);
+        setStatus("");
+        return;
+      }
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return;
+    }
+    // This device can't share images: save the QR and copy the message instead.
+    saveQr();
+    try {
+      await navigator.clipboard.writeText(message);
+      setStatus("QR image saved and message copied. Paste the message in WhatsApp and attach the image.");
+    } catch {
+      setStatus("QR image saved. Attach it to your message in WhatsApp.");
+    }
   }
 
   async function copy() {
@@ -152,6 +215,35 @@ export function ReminderStep({ invoice, totalPaise }: { invoice: InvoiceDraft; t
           />
           <p className="mt-1.5 text-[14px] text-muted-foreground">You can change any words before sending.</p>
         </section>
+
+        {upi ? (
+          <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+            <div className="flex items-center gap-2">
+              <QrCode className="size-5 text-primary" aria-hidden="true" />
+              <h3 className="text-lg font-semibold">Payment QR code</h3>
+            </div>
+            <div className="mt-3 flex flex-col items-center gap-3 text-center sm:flex-row sm:text-left">
+              <UpiQr link={upiLink} label={`UPI QR code to pay ${formatINR(totalPaise)} to ${invoice.by.name}`} />
+              <p className="text-[15px] text-muted-foreground">
+                Send this with your reminder. Your client scans it and {formatINR(totalPaise)} is filled in for them.
+              </p>
+            </div>
+            <div className="mt-4 grid gap-2 sm:grid-cols-2">
+              <Button onClick={shareWithQr} disabled={!qrFile || !message.trim()}>
+                <Share2 aria-hidden="true" />
+                Share message + QR
+              </Button>
+              <Button variant="outline" onClick={saveQr} disabled={!qrFile}>
+                <Download aria-hidden="true" />
+                Save QR image
+              </Button>
+            </div>
+          </section>
+        ) : (
+          <p className="rounded-xl bg-muted/60 p-4 text-[15px] text-muted-foreground">
+            Add your UPI ID on the invoice to include a payment QR code with reminders.
+          </p>
+        )}
 
         <section>
           <Label htmlFor="client-phone">Client&apos;s WhatsApp number (optional)</Label>

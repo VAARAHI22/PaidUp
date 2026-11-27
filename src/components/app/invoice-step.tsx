@@ -224,7 +224,13 @@ export function InvoiceStep({
 
               {clientForm ? (
                 <div className="rounded-xl border border-border bg-card p-4">
-                  <PartyForm idPrefix="to" nameLabel="Client name" value={clientForm} onChange={setClientForm} />
+                  <PartyForm
+                    idPrefix="to"
+                    nameLabel="Client name"
+                    value={clientForm}
+                    onChange={setClientForm}
+                    gstinHint="Leave empty if your client isn't GST-registered. GST is still charged as long as you have a GSTIN."
+                  />
                   <div className="mt-5 flex gap-2">
                     <Button variant="outline" className="flex-1" onClick={() => setClientForm(null)}>
                       Cancel

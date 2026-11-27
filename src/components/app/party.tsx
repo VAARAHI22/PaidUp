@@ -13,11 +13,13 @@ export function PartyForm({
   onChange,
   idPrefix,
   nameLabel,
+  gstinHint = "State and PAN fill in automatically.",
 }: {
   value: Party;
   onChange: (p: Party) => void;
   idPrefix: string;
   nameLabel: string;
+  gstinHint?: string;
 }) {
   const set = (patch: Partial<Party>) => onChange({ ...value, ...patch });
   const gstinBad = value.gstin.length === 15 && !GSTIN_RE.test(value.gstin);
@@ -54,7 +56,7 @@ export function PartyForm({
         {gstinBad ? (
           <p className="mt-1.5 text-[14px] text-destructive">This GSTIN doesn&apos;t look right. Please check it.</p>
         ) : (
-          <p className="mt-1.5 text-[14px] text-muted-foreground">State and PAN fill in automatically.</p>
+          <p className="mt-1.5 text-[14px] text-muted-foreground">{gstinHint}</p>
         )}
       </div>
       <div>
