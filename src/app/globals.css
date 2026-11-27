@@ -28,6 +28,10 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-brand-soft: var(--brand-soft);
+  --color-on-dark: var(--on-dark);
+  --color-on-dark-muted: var(--on-dark-muted);
+  --color-on-dark-accent: var(--on-dark-accent);
+  --color-on-dark-border: var(--on-dark-border);
 
   --font-sans: var(--font-inter);
   --font-heading: var(--font-space-grotesk);
@@ -40,26 +44,46 @@
 }
 
 :root {
-  --background: #f6f5f1; /* off-white page */
-  --foreground: #15161a; /* main text */
+  /* ---- Core colours: "Signature" (deep teal + saffron) ---- */
+  --background: #f7f5f0; /* warm off-white page */
+  --foreground: #0f1b1e; /* main text */
   --card: #ffffff;
-  --card-foreground: #15161a;
-  --popover: #ffffff;
-  --popover-foreground: #15161a;
-  --primary: #0e6b4e; /* PaidUp green */
+  --primary: #0b5563; /* deep teal brand colour */
   --primary-foreground: #ffffff;
-  --brand-soft: #e2f1ea; /* light green */
-  --secondary: #e2f1ea;
-  --secondary-foreground: #0e6b4e;
-  --muted: #eeede8;
-  --muted-foreground: #55575e;
-  --accent: #e2f1ea;
-  --accent-foreground: #0e6b4e;
+  --brand-soft: #ddeeef; /* light teal tint */
+  --muted: #eeebe4;
+  --muted-foreground: #4f5a5c;
+  --border: #e2ded5; /* thin borders */
   --destructive: #b42318;
-  --border: #e3e1da; /* thin borders */
-  --input: #e3e1da;
-  --ring: #0e6b4e;
   --radius: 0.75rem; /* 12px */
+
+  /* Dark band and warm accent band (accent band uses a soft gradient) */
+  --band-dark: #0f1b1e;
+  --band-accent: linear-gradient(120deg, #b45309 0%, #b5482a 100%);
+  --on-dark: #f7f5f0;
+  --on-dark-muted: rgb(247 245 240 / 0.7);
+  --on-dark-accent: #f6b24a; /* saffron */
+  --on-dark-border: rgb(247 245 240 / 0.15);
+
+  /* Derived (no need to change these) */
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --secondary: var(--brand-soft);
+  --secondary-foreground: var(--primary);
+  --accent: var(--brand-soft);
+  --accent-foreground: var(--primary);
+  --input: var(--border);
+  --ring: var(--primary);
+  color-scheme: light;
+}
+
+@utility band-dark {
+  background: var(--band-dark);
+}
+
+@utility band-accent {
+  background: var(--band-accent);
 }
 
 @layer base {
