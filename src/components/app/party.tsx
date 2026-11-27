@@ -16,6 +16,7 @@ export function PartyForm({
   nameLabel,
   gstinHint = "State and PAN fill in automatically.",
   askRegistered = false,
+  role = "client",
 }: {
   value: Party;
   onChange: (p: Party) => void;
@@ -23,11 +24,13 @@ export function PartyForm({
   nameLabel: string;
   gstinHint?: string;
   askRegistered?: boolean;
+  role?: "seller" | "client";
 }) {
   const set = (patch: Partial<Party>) => onChange({ ...value, ...patch });
   const gstinBad = value.gstin.length === 15 && !GSTIN_RE.test(value.gstin);
   const panBad = value.pan.length === 10 && !PAN_RE.test(value.pan);
-  const registered = value.registered ?? Boolean(value.gstin);
+  const registered = role === "seller" ? value.registered !== false : (value.registered ?? Boolean(value.gstin));
+  const seller = role === "seller";
   const showGstin = !askRegistered || registered;
 
   return (
@@ -45,10 +48,13 @@ export function PartyForm({
       {askRegistered && (
         <div className="flex min-h-12 items-center justify-between gap-4 rounded-xl bg-muted/60 p-3">
           <div>
-            <Label htmlFor={`${idPrefix}-registered`}>Client is GST-registered</Label>
+            <Label htmlFor={`${idPrefix}-registered`}>{seller ? "I'm GST-registered" : "Client is GST-registered"}</Label>
             <p className="mt-1 text-[14px] text-muted-foreground">
-              {registered ? "Their GSTIN is required on the invoice." : "Shown as unregistered on the invoice."} GST is
-              charged either way.
+              {seller
+                ? registered
+                  ? "Your GSTIN is required. GST is added to the invoice with the full breakdown."
+                  : "No GST will be added. Only GST-registered sellers can charge GST."
+                : `${registered ? "Their GSTIN is required on the invoice." : "Shown as unregistered on the invoice."} GST is charged either way.`}
             </p>
           </div>
           <Switch
@@ -60,7 +66,9 @@ export function PartyForm({
       )}
       {showGstin && (
       <div>
-        <Label htmlFor={`${idPrefix}-gstin`}>{askRegistered ? "Client GSTIN *" : "GSTIN (optional)"}</Label>
+        <Label htmlFor={`${idPrefix}-gstin`}>
+          {askRegistered ? (seller ? "Your GSTIN *" : "Client GSTIN *") : "GSTIN (optional)"}
+        </Label>
         <Input
           id={`${idPrefix}-gstin`}
           className="mt-2 uppercase placeholder:normal-case"

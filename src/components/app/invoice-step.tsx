@@ -29,7 +29,8 @@ export type InvoiceDraft = {
 
 /** Which GST applies on an invoice, based on your GSTIN and both states. */
 export function invoiceTax(inv: InvoiceDraft, rate: GstRate) {
-  const registered = Boolean(inv.by.gstin);
+  // You charge GST when you're GST-registered (your GSTIN is then required).
+  const registered = inv.by.registered !== false && Boolean(inv.by.gstin);
   const sameState = !inv.to || inv.by.state === inv.to.state;
   return { registered, sameState, rate: registered ? rate : (0 as GstRate) };
 }
@@ -58,12 +59,9 @@ export function InvoiceStep({
 
   // Saved clients live on this device.
   const [clients, setClients] = useState<Party[]>(() => load<Party[]>(KEYS.clients, []));
-  const [editingBy, setEditingBy] = useState(() => partyProblems(invoice.by).length > 0);
-  const [clientForm, setClientForm] = useState<Party | null>(() =>
-    !invoice.to && prefillClientName && !clients.some((c) => c.name === prefillClientName)
-      ? { ...emptyParty(newId("client")), name: prefillClientName, registered: false }
-      : null
-  );
+  const [editingBy, setEditingBy] = useState(() => partyProblems(invoice.by, "seller").length > 0);
+  // Billed To always starts on "select from the list or add a new client".
+  const [clientForm, setClientForm] = useState<Party | null>(null);
 
   const tax = invoiceTax(invoice, rate);
   const totals = calculateTotals(items, tax.rate, tax.sameState);
@@ -79,7 +77,7 @@ export function InvoiceStep({
   const missing: string[] = [];
   if (!invoice.number.trim()) missing.push("invoice number");
   if (!invoice.date) missing.push("invoice date");
-  if (partyProblems(invoice.by).length || editingBy) missing.push("your details");
+  if (partyProblems(invoice.by, "seller").length || editingBy) missing.push("your details");
   if (!invoice.to || partyProblems(invoice.to).length) missing.push("client");
 
   return (
@@ -185,12 +183,14 @@ export function InvoiceStep({
                   <PartyForm
                     idPrefix="by"
                     nameLabel="Your name or business name"
+                    askRegistered
+                    role="seller"
                     value={invoice.by}
                     onChange={(by) => update({ by })}
                   />
                   <Button
                     className="mt-5 w-full"
-                    disabled={partyProblems(invoice.by).length > 0}
+                    disabled={partyProblems(invoice.by, "seller").length > 0}
                     onClick={() => setEditingBy(false)}
                   >
                     Save my details
@@ -253,7 +253,16 @@ export function InvoiceStep({
                     {clients.length ? "Select a client from the list" : "Add your first client"}
                   </p>
                   {clients.length > 0 && <p className="text-[14px] font-medium text-muted-foreground">OR</p>}
-                  <Button onClick={() => setClientForm({ ...emptyParty(newId("client")), registered: false })}>
+                  <Button
+                    onClick={() =>
+                      setClientForm({
+                        ...emptyParty(newId("client")),
+                        // Use the client name from the quote, unless it's already a saved client.
+                        name: clients.some((c) => c.name === prefillClientName) ? "" : prefillClientName,
+                        registered: false,
+                      })
+                    }
+                  >
                     <UserPlus aria-hidden="true" />
                     Add new client
                   </Button>
@@ -305,7 +314,7 @@ export function InvoiceStep({
           </div>
           <p className="mt-3 text-[14px] text-muted-foreground">
             {!tax.registered
-              ? "No GST is charged because you haven't added a GSTIN."
+              ? "You've marked yourself as not GST-registered, so no GST is added. To add GST, tap Edit in Billed By and turn on \"I'm GST-registered\"."
               : invoice.to
                 ? `Place of supply: ${stateName(invoice.to.state)}. ${tax.sameState ? "CGST + SGST (same state)." : "IGST (different state)."}`
                 : "Select a client to work out CGST + SGST or IGST."}

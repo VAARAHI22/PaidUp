@@ -52,6 +52,9 @@ export function QuoteMaker() {
       go("review");
       return;
     }
+    // A new job means a new quote and a fresh invoice (no leftover client).
+    setInvoice(null);
+    setQuote({ no: "", date: "" });
     setDrafting(true);
     try {
       const res = await fetch("/api/draft-quote", {
