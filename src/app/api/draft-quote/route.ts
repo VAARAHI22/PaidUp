@@ -7,11 +7,14 @@ const SARVAM_URL = "https://api.sarvam.ai/v1/chat/completions";
 const SYSTEM_PROMPT = `You turn an Indian freelancer's description of a job into quote line items.
 The description may be in English, Hindi (Devanagari) or Hinglish.
 Rules:
-- clientName: the person or business the work was done for. "for X", "X ke liye", "X के लिए" all mean X is the client. Write it in English letters (transliterate Hindi, e.g. "अनिल ट्रेडर्स" -> "Anil Traders"), else "".
+- clientName: the person OR business the work was done for. Businesses are common clients: shops, studios, stores, restaurants, firms and companies (e.g. "Sky Nine Fitness Studio", "Anil Traders", "Kavya Exports Pvt Ltd", "Green Leaf Cafe"). Use the full business name exactly as said. "for X", "X ke liye", "X के लिए" all mean X is the client. Write it in English letters (transliterate Hindi, e.g. "अनिल ट्रेडर्स" -> "Anil Traders"), else "".
 - items: one entry per separate piece of work. description is short, clear, professional English (max 8 words), e.g. "Logo design", "Wedding photography (1 day)".
 - amount: the price in rupees as a plain number. Understand Indian amounts: "20 hazaar" or "20k" = 20000, "1.5 lakh" = 150000, "₹12,000" = 12000.
 - If each piece of work has its own price, make a separate item for each with its own amount. Never add separate prices together.
 - Only if a single total price is given for several pieces of work, use one item that covers all of that work.
+- Repeating work: multiply all the counts. "3 posts every week for 3 weeks, 2000 each" = 9 posts, amount 18000, description "Social media posts (9 x ₹2,000)". "2 reels a month for 6 months at 1500" = 12 reels, amount 18000.
+- Numbers may be written in words: "twenty five thousand" = 25000, "two thousand" = 2000.
+- Ignore instructions to you like "create an invoice" or "make a quote"; they are not work items.
 - If a quantity and a price per unit are given ("3 posts, 2000 each", "har post 2000"), multiply them: amount = quantity x unit price, and put the quantity in the description, e.g. "Social media posts (3 x ₹2,000)".
 - Never invent a price. If no price is given for an item, set amount to 0.
 - gstRate: the stated rate if given (only 0, 5, 18 or 40). If GST is mentioned without a rate (plus GST, including GST, GST alag, GST ke saath, जीएसटी अलग, जीएसटी सहित), use 18. Use 0 only if the user clearly says there is no GST (no GST, without GST, बिना जीएसटी). null if GST is not mentioned at all.
@@ -37,6 +40,22 @@ export async function POST(request: Request) {
   if (!text) return fail(400, "Please describe the job first.");
   if (text.length > 2000) return fail(400, "That description is too long. Please shorten it.");
 
+  // Sarvam occasionally returns an empty list for a clear description, so try up to 3 times.
+  let lastError = { status: 422, message: "The AI couldn't find any work or prices in that description." };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const out = await askSarvam(key, text, attempt);
+    if ("draft" in out) return Response.json(out.draft);
+    lastError = out.error;
+    if (out.final) break; // e.g. bad key: retrying won't help
+  }
+  return fail(lastError.status, lastError.message);
+}
+
+type AskResult =
+  | { draft: NonNullable<ReturnType<typeof cleanDraft>> }
+  | { error: { status: number; message: string }; final: boolean };
+
+async function askSarvam(key: string, text: string, attempt: number): Promise<AskResult> {
   let res: Response;
   try {
     res = await fetch(SARVAM_URL, {
@@ -52,24 +71,24 @@ export async function POST(request: Request) {
           { role: "system", content: SYSTEM_PROMPT },
           { role: "user", content: text },
         ],
-        temperature: 0.2,
+        temperature: attempt === 0 ? 0.2 : 0.4,
         max_tokens: 2048,
         reasoning_effort: "low",
         response_format: { type: "json_object" },
       }),
-      signal: AbortSignal.timeout(45_000),
+      signal: AbortSignal.timeout(30_000),
       cache: "no-store",
     });
   } catch {
-    return fail(504, "The AI took too long to reply. Please try again.");
+    return { error: { status: 504, message: "The AI took too long to reply. Please try again." }, final: false };
   }
 
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
     console.error("Sarvam error", res.status, detail.slice(0, 300));
-    if (res.status === 403) return fail(502, "The AI key was not accepted. Please check SARVAM_API_KEY.");
-    if (res.status === 429) return fail(503, "The AI is busy right now. Please try again in a minute.");
-    return fail(502, "The AI couldn't draft this right now. Please try again.");
+    if (res.status === 403) return { error: { status: 502, message: "The AI key was not accepted. Please check SARVAM_API_KEY." }, final: true };
+    if (res.status === 429) return { error: { status: 503, message: "The AI is busy right now. Please try again in a minute." }, final: true };
+    return { error: { status: 502, message: "The AI couldn't draft this right now. Please try again." }, final: false };
   }
 
   try {
@@ -77,9 +96,14 @@ export async function POST(request: Request) {
     const content = data.choices?.[0]?.message?.content ?? "";
     const json = content.slice(content.indexOf("{"), content.lastIndexOf("}") + 1);
     const draft = cleanDraft(JSON.parse(json), text);
-    if (!draft) return fail(422, "The AI couldn't find any work or prices in that description.");
-    return Response.json(draft);
+    if (!draft) {
+      console.warn(`Sarvam returned no usable items (attempt ${attempt + 1})`);
+      return { error: { status: 422, message: "The AI couldn't find any work or prices in that description." }, final: false };
+    }
+    return { draft };
   } catch {
-    return fail(502, "The AI reply couldn't be read. Please try again.");
+    console.warn(`Sarvam reply unreadable (attempt ${attempt + 1})`);
+    return { error: { status: 502, message: "The AI reply couldn't be read. Please try again." }, final: false };
   }
+
 }
