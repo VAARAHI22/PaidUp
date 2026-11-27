@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Download, Share2 } from "lucide-react";
+import { BellRing, Download, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { calculateTotals, formatINR, toPaise, type GstRate, type LineItem } from "@/lib/gst";
 import { stateName, type Party } from "@/lib/india";
@@ -15,11 +15,13 @@ export function InvoicePreviewStep({
   invoice,
   items,
   rate,
+  onRemind,
   onNew,
 }: {
   invoice: InvoiceDraft;
   items: LineItem[];
   rate: GstRate;
+  onRemind: () => void;
   onNew: () => void;
 }) {
   const [status, setStatus] = useState("");
@@ -167,6 +169,19 @@ export function InvoicePreviewStep({
         </article>
 
         <div className="print:hidden">
+          <div className="mt-5 flex items-center gap-4 rounded-2xl border border-border bg-card p-4">
+            <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-brand-soft text-primary">
+              <BellRing className="size-6" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">Not paid yet?</p>
+              <p className="text-[15px] text-muted-foreground">Send a polite reminder in English or Hindi.</p>
+            </div>
+          </div>
+          <Button variant="secondary" size="lg" className="mt-3 w-full" onClick={onRemind}>
+            <BellRing aria-hidden="true" />
+            Write a payment reminder
+          </Button>
           <p className="mt-4 min-h-6 text-center text-[15px] text-primary" aria-live="polite">
             {status}
           </p>

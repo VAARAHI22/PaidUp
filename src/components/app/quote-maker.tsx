@@ -2,17 +2,19 @@
 
 import { useState } from "react";
 import type { SpeechLang } from "@/hooks/use-speech";
+import { calculateTotals } from "@/lib/gst";
 import { emptyParty, type Party } from "@/lib/india";
 import { emptyPayment, type PaymentDetails } from "@/lib/payment";
 import { KEYS, addDays, isoDate, load, save } from "@/lib/storage";
 import { AppHeader } from "./app-shell";
 import { DescribeStep } from "./describe-step";
 import { InvoicePreviewStep } from "./invoice-preview-step";
-import { InvoiceStep, type InvoiceDraft } from "./invoice-step";
+import { InvoiceStep, invoiceTax, type InvoiceDraft } from "./invoice-step";
 import { PreviewStep } from "./preview-step";
+import { ReminderStep } from "./reminder-step";
 import { ReviewStep, newItem, type QuoteDraft } from "./review-step";
 
-type Step = "describe" | "review" | "preview" | "invoice" | "invoice-preview";
+type Step = "describe" | "review" | "preview" | "invoice" | "invoice-preview" | "reminder";
 
 const emptyDraft = (): QuoteDraft => ({ clientName: "", sameState: true, rate: 18, items: [newItem()] });
 
@@ -131,7 +133,25 @@ export function QuoteMaker() {
       {step === "invoice-preview" && invoice && (
         <>
           <AppHeader title="Your invoice" onBack={() => go("invoice")} />
-          <InvoicePreviewStep invoice={invoice} items={draft.items} rate={draft.rate} onNew={startOver} />
+          <InvoicePreviewStep
+            invoice={invoice}
+            items={draft.items}
+            rate={draft.rate}
+            onRemind={() => go("reminder")}
+            onNew={startOver}
+          />
+        </>
+      )}
+      {step === "reminder" && invoice && (
+        <>
+          <AppHeader title="Payment reminder" onBack={() => go("invoice-preview")} />
+          <ReminderStep
+            invoice={invoice}
+            totalPaise={(() => {
+              const tax = invoiceTax(invoice, draft.rate);
+              return calculateTotals(draft.items, tax.rate, tax.sameState).total;
+            })()}
+          />
         </>
       )}
     </div>
