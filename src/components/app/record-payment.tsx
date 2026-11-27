@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatINR, toPaise } from "@/lib/gst";
 import { balanceOf, paidOf, type PaymentMethod, type SavedInvoice } from "@/lib/invoices";
-import { isoDate } from "@/lib/storage";
+import { displayDate, isoDate } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 import { BottomBar } from "./app-shell";
 
@@ -23,13 +23,25 @@ export function RecordPayment({
 }) {
   const balance = balanceOf(inv);
   const [amount, setAmount] = useState(() => String(balance / 100));
-  const [date, setDate] = useState(() => isoDate(new Date()));
+  const [today] = useState(() => isoDate(new Date()));
+  const [date, setDate] = useState(today);
+  const invoiceDate = inv.invoice.date;
   const [method, setMethod] = useState<PaymentMethod | undefined>("UPI");
   const [tried, setTried] = useState(false);
 
   const paise = toPaise(amount);
   const problem =
-    paise <= 0 ? "Enter the amount received." : paise > balance ? `That's more than the balance of ${formatINR(balance)}.` : !date ? "Choose the date." : null;
+    paise <= 0
+      ? "Enter the amount received."
+      : paise > balance
+        ? `That's more than the balance of ${formatINR(balance)}.`
+        : !date
+          ? "Choose the date."
+          : invoiceDate && date < invoiceDate
+            ? `The payment date can't be before the invoice date (${displayDate(invoiceDate)}).`
+            : date > today
+              ? "The payment date can't be in the future."
+              : null;
   const after = Math.max(0, balance - paise);
 
   return (
@@ -94,7 +106,19 @@ export function RecordPayment({
 
         <section>
           <Label htmlFor="pay-date">Date received *</Label>
-          <Input id="pay-date" type="date" className="mt-2" value={date} onChange={(e) => setDate(e.target.value)} />
+          <Input
+            id="pay-date"
+            type="date"
+            className="mt-2"
+            value={date}
+            min={invoiceDate || undefined}
+            max={today}
+            aria-invalid={(tried && !!problem && problem.includes("date")) || undefined}
+            onChange={(e) => setDate(e.target.value)}
+          />
+          <p className="mt-1.5 text-[14px] text-muted-foreground">
+            Between the invoice date ({displayDate(invoiceDate)}) and today.
+          </p>
         </section>
 
         <section>

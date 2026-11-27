@@ -19,8 +19,8 @@ const tabs: Tab[] = [
     id: "quotes",
     label: "Quotes",
     title: "Quotes in a minute",
-    body: "Describe the job by voice or text. PaidUp writes the line items, adds GST and gives you a clean quote to share by link or WhatsApp.",
-    points: ["English or Hindi", "Line items written for you", "Share by link"],
+    body: "Describe the job by voice or text. PaidUp writes the line items, adds GST and gives you a clean quote to share on WhatsApp.",
+    points: ["English or Hindi", "Line items written for you", "Share on WhatsApp"],
   },
   {
     id: "invoices",
@@ -34,7 +34,7 @@ const tabs: Tab[] = [
     label: "GST",
     title: "GST worked out for you",
     body: "PaidUp picks CGST and SGST for clients in your state, and IGST for clients in other states, at the rate you choose.",
-    points: ["CGST, SGST and IGST", "HSN and SAC codes", "Works without GST too"],
+    points: ["CGST, SGST and IGST", "Registered or unregistered clients", "Rounded to the nearest rupee"],
   },
   {
     id: "upi",
@@ -47,8 +47,8 @@ const tabs: Tab[] = [
     id: "reminders",
     label: "Reminders",
     title: "Polite reminders, sent for you",
-    body: "PaidUp writes friendly, well-timed follow-ups so you never have to send an awkward message yourself.",
-    points: ["Gentle, firm or final tone", "WhatsApp or email", "Stops once you are paid"],
+    body: "PaidUp writes friendly follow-ups and keeps track of who still owes you, so chasing payments is never awkward.",
+    points: ["Gentle, firm or final tone", "WhatsApp or email", "Tracks part payments"],
   },
 ];
 

@@ -4,7 +4,6 @@ import { Plus, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { GST_RATES, calculateTotals, formatINR, formatRoundOff, type GstRate, type LineItem } from "@/lib/gst";
 import { cn } from "@/lib/utils";
 import { BottomBar } from "./app-shell";
@@ -71,18 +70,34 @@ export function ReviewStep({
               autoComplete="off"
             />
           </div>
-          <div className="flex min-h-12 items-center justify-between gap-4">
-            <div>
-              <Label htmlFor="same-state">Client is in my state</Label>
-              <p className="mt-1 text-[14px] text-muted-foreground">
-                {draft.sameState ? "CGST + SGST will be charged" : "IGST will be charged"}
-              </p>
+          <div>
+            <p className="text-[15px] font-medium">Where is the client?</p>
+            <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="Client location">
+              {(
+                [
+                  [true, "Same state as me", "CGST + SGST added"],
+                  [false, "Other state", "IGST added"],
+                ] as const
+              ).map(([same, title, sub]) => (
+                <button
+                  key={title}
+                  type="button"
+                  aria-pressed={draft.sameState === same}
+                  onClick={() => update({ sameState: same })}
+                  className={cn(
+                    "flex min-h-16 flex-col items-start justify-center rounded-xl border px-3 py-2 text-left transition-colors",
+                    draft.sameState === same
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-card hover:bg-brand-soft"
+                  )}
+                >
+                  <span className="font-semibold">{title}</span>
+                  <span className={cn("text-[14px]", draft.sameState === same ? "opacity-85" : "text-muted-foreground")}>
+                    {sub}
+                  </span>
+                </button>
+              ))}
             </div>
-            <Switch
-              id="same-state"
-              checked={draft.sameState}
-              onCheckedChange={(v) => update({ sameState: v })}
-            />
           </div>
         </section>
 

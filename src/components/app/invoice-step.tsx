@@ -9,7 +9,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { calculateTotals, formatINR, formatRoundOff, toPaise, type GstRate, type LineItem } from "@/lib/gst";
 import { emptyParty, partyProblems, problemMessage, stateName, type Party } from "@/lib/india";
 import type { PaymentDetails } from "@/lib/payment";
-import { KEYS, addDays, load, save } from "@/lib/storage";
+import { KEYS, addDays, daysBetweenIso, load, save } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 import { BottomBar } from "./app-shell";
 import { PartyForm, PartySummary } from "./party";
@@ -134,7 +134,12 @@ export function InvoiceStep({
                 id="inv-date"
                 type="date"
                 value={invoice.date}
-                onChange={(e) => update({ date: e.target.value })}
+                onChange={(e) => {
+                  // Keep the same payment term: move the due date along with the invoice date.
+                  const next = e.target.value;
+                  const term = invoice.date && invoice.due ? daysBetweenIso(invoice.date, invoice.due) : null;
+                  update({ date: next, due: next && term !== null ? addDays(next, term) : invoice.due });
+                }}
               />
             </Field>
             <Field label="Due Date" htmlFor="inv-due">

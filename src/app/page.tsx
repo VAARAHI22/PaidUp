@@ -48,8 +48,8 @@ const tools = [
 
 const steps = [
   { title: "Speak the job", body: "Record a voice note or type a few lines in English or Hindi." },
-  { title: "Client accepts, invoice is ready", body: "Share the quote by link. One tap turns it into an invoice." },
-  { title: "Get paid without the awkwardness", body: "PaidUp follows up politely until the money arrives." },
+  { title: "Client accepts, invoice is ready", body: "Share the quote on WhatsApp. One tap turns it into an invoice." },
+  { title: "Get paid without the awkwardness", body: "See who owes you and send polite reminders until the money arrives." },
 ];
 
 const faqs = [
@@ -70,8 +70,8 @@ const faqs = [
     a: "Every invoice has a UPI QR code with the amount already filled in. Your client scans it with any UPI app.",
   },
   {
-    q: "Do I need to be GST-registered?",
-    a: "No. If you are not registered, PaidUp makes a simple invoice without GST.",
+    q: "Do my clients need a GSTIN?",
+    a: "No. GST is added to every invoice either way. If your client is GST-registered, add their GSTIN and it appears on the invoice.",
   },
 ];
 

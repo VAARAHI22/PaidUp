@@ -29,6 +29,14 @@ export function cleanDraft(raw: unknown, sourceText = ""): DraftedQuote | null {
         .filter((it) => it.description || it.amount)
         .slice(0, 20)
     : [];
+  // Safety net: one item with no price, but the text clearly mentions one amount -> use it.
+  if (items.length === 1 && items[0].amount === 0) {
+    const found = moneyAmounts(sourceText);
+    if (found.length === 1) {
+      const amt = included && rate ? found[0] / (1 + rate / 100) : found[0];
+      items[0] = { ...items[0], amount: Math.round(amt * 100) / 100 };
+    }
+  }
   if (items.length === 0) return null;
   return {
     clientName: typeof r.clientName === "string" ? r.clientName.trim().slice(0, 80) : "",
@@ -53,4 +61,25 @@ export function detectGst(text: string): { rate: GstRate | null; included: boole
   if (included) return { rate: rate ?? 18, included: true };
   if (plus) return { rate: rate ?? 18, included: false };
   return { rate, included: null };
+}
+
+/**
+ * Money amounts written in the text: "₹30,000", "30000", "45k", "1.5 lakh", "20 hazaar".
+ * Ignores counts like "5 pages" or "200 photos" and small numbers.
+ */
+export function moneyAmounts(text: string): number[] {
+  const t = text.toLowerCase().replace(/(\d),(?=\d)/g, "$1");
+  const out = new Set<number>();
+  const re = /(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*(lakh|lac|l\b|k\b|hazaar|hazar|thousand|हज़ार|हजार|लाख)?(\s*[a-z\u0900-\u097f]+)?/g;
+  for (const m of t.matchAll(re)) {
+    const n = Number(m[1]);
+    const unit = m[2] ?? "";
+    const next = (m[3] ?? "").trim();
+    if (/^(pages?|photos?|posts?|days?|hours?|hrs?|classes|class|units?|items?|copies|videos?|reels?|months?|weeks?|minutes?|mins?|%|per|each|har)$/.test(next)) continue;
+    let v = n;
+    if (/lakh|lac|^l$|लाख/.test(unit)) v = n * 100000;
+    else if (/k|hazaar|hazar|thousand|हज़ार|हजार/.test(unit)) v = n * 1000;
+    if (v >= 500 && v < 100000000) out.add(v);
+  }
+  return [...out];
 }
