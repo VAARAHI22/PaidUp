@@ -5,7 +5,7 @@ import { Loader2, Mic, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useSpeech, type SpeechLang } from "@/hooks/use-speech";
+import { MAX_SECONDS, useRecorder, type SpeechLang } from "@/hooks/use-recorder";
 import { cn } from "@/lib/utils";
 import { BottomBar } from "./app-shell";
 
@@ -33,7 +33,9 @@ export function DescribeStep({
     (spoken: string) => setText((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken)),
     [setText]
   );
-  const { listening, interim, error, start, stop } = useSpeech(append);
+  const { state, seconds, error, start, stop } = useRecorder(append);
+  const listening = state === "recording";
+  const busy = state !== "idle";
 
   return (
     <>
@@ -54,7 +56,7 @@ export function DescribeStep({
               key={code}
               type="button"
               aria-pressed={lang === code}
-              disabled={listening}
+              disabled={busy}
               onClick={() => setLang(code)}
               className={cn(
                 "h-11 rounded-full border px-5 font-medium transition-colors disabled:opacity-60",
@@ -72,18 +74,36 @@ export function DescribeStep({
           <button
             type="button"
             onClick={() => (listening ? stop() : start(lang))}
-            aria-label={listening ? "Stop recording" : "Start voice typing"}
+            disabled={state === "transcribing"}
+            aria-label={listening ? "Stop recording" : "Start voice recording"}
             className={cn(
-              "inline-flex size-20 items-center justify-center rounded-full text-primary-foreground transition-colors",
+              "inline-flex size-20 items-center justify-center rounded-full text-primary-foreground transition-colors disabled:opacity-70",
               listening ? "bg-destructive ring-8 ring-destructive/20" : "bg-primary hover:bg-primary/90"
             )}
           >
-            {listening ? <Square className="size-7 fill-current" /> : <Mic className="size-8" />}
+            {state === "transcribing" ? (
+              <Loader2 className="size-8 animate-spin" />
+            ) : listening ? (
+              <Square className="size-7 fill-current" />
+            ) : (
+              <Mic className="size-8" />
+            )}
           </button>
           <p className="mt-3 font-medium" aria-live="polite">
-            {listening ? "Listening… tap to stop" : "Tap to speak"}
+            {state === "transcribing"
+              ? "Turning your voice into text…"
+              : listening
+                ? `Recording 0:${String(seconds).padStart(2, "0")} / 0:${MAX_SECONDS}. Tap to finish`
+                : `Tap to speak (up to ${MAX_SECONDS} seconds)`}
           </p>
-          {interim && <p className="mt-1 text-center text-muted-foreground italic">{interim}</p>}
+          {listening && (
+            <div className="mt-2 h-1.5 w-40 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+              <div
+                className="h-full bg-destructive transition-[width] duration-300"
+                style={{ width: `${Math.min(100, (seconds / MAX_SECONDS) * 100)}%` }}
+              />
+            </div>
+          )}
           {error && (
             <p role="alert" className="mt-2 text-center text-destructive">
               {error}
@@ -123,7 +143,7 @@ export function DescribeStep({
       </main>
 
       <BottomBar>
-        <Button size="lg" className="w-full" disabled={!text.trim() || listening || drafting} onClick={onNext}>
+        <Button size="lg" className="w-full" disabled={!text.trim() || busy || drafting} onClick={onNext}>
           {drafting ? (
             <>
               <Loader2 className="animate-spin" aria-hidden="true" />

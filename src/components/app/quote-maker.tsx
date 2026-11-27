@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { SpeechLang } from "@/hooks/use-speech";
+import type { SpeechLang } from "@/hooks/use-recorder";
 import type { DraftedQuote } from "@/lib/draft";
 import { calculateTotals } from "@/lib/gst";
 import { emptyParty, type Party } from "@/lib/india";
