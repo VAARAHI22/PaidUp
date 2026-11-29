@@ -242,6 +242,7 @@ export function InvoiceStep({
                     onClick={() => {
                       setByTried(true);
                       if (partyProblems(invoice.by, "seller").length === 0) {
+                        save(KEYS.business, invoice.by); // remember (and copy to your account)
                         setEditingBy(false);
                         setByTried(false);
                       }
@@ -343,7 +344,10 @@ export function InvoiceStep({
         <div className="mt-10">
           <PaymentSection
             value={invoice.payment}
-            onChange={(payment) => update({ payment })}
+            onChange={(payment) => {
+              update({ payment });
+              save(KEYS.payment, payment); // remember (and copy to your account)
+            }}
             defaultHolder={invoice.by.name}
           />
         </div>

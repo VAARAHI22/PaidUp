@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronLeft, FilePlus2, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LogoMark } from "@/components/site/logo";
+import { AccountButton } from "./account-button";
 
 /** Native-style top bar: back button (or logo) and a screen title. */
 export function AppHeader({ title, onBack }: { title: string; onBack?: () => void }) {
@@ -55,6 +56,9 @@ export function AppTabsHeader({ active, onChange }: { active: AppTab; onChange: 
             <LogoMark />
             <span className="font-heading text-lg font-bold">PaidUp</span>
           </Link>
+          <div className="ml-auto">
+            <AccountButton />
+          </div>
         </div>
         <div role="tablist" aria-label="Sections" className="mx-auto grid max-w-lg grid-cols-2 gap-1 rounded-full bg-muted p-1 mb-3">
           {tabs.map((t) => (

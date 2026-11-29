@@ -10,11 +10,31 @@ export function load<T>(key: string, fallback: T): T {
   }
 }
 
+type SaveListener = (key: string, value: unknown) => void;
+const listeners = new Set<SaveListener>();
+
+/** Be told whenever something is saved (used to copy your profile to your account). */
+export function onSave(fn: SaveListener): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
 export function save(key: string, value: unknown) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
     // Storage full or blocked: the app still works, it just won't remember.
+  }
+  listeners.forEach((fn) => fn(key, value));
+}
+
+/** Save without telling listeners (used when the value came from your account). */
+export function saveQuietly(key: string, value: unknown) {
+  try {
+    if (value === null || value === undefined) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // ignore
   }
 }
 

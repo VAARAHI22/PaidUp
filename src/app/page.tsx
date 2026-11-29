@@ -117,10 +117,10 @@ export default function Home() {
             ))}
           </nav>
           <div className="flex items-center gap-1 sm:gap-2">
-            <Link href="/app" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "px-3")}>
+            <Link href="/login" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "px-3")}>
               Log in
             </Link>
-            <Link href="/app" className={cn(buttonVariants({ size: "sm" }), "px-4")}>
+            <Link href="/signup" className={cn(buttonVariants({ size: "sm" }), "px-4")}>
               Sign up free
             </Link>
           </div>
