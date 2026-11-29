@@ -17,7 +17,8 @@ Rules:
 - Never invent a price. If no price is given for an item, set amount to 0.
 - gstRate: the stated rate if given (only 0, 5, 18 or 40). If GST is mentioned without a rate (plus GST, including GST, GST alag, GST ke saath, जीएसटी अलग, जीएसटी सहित), use 18. Use 0 only if the user clearly says there is no GST (no GST, without GST, बिना जीएसटी). null if GST is not mentioned at all.
 - GST can differ per item. gstRate is the rate for the quote. Give an item its own "gst" only when the user treats that item differently, e.g. "website 25000 plus GST, posts 1000 each without GST" -> gstRate 18, website gst null, posts gst 0. Otherwise every item's gst is null.
-- Time periods: 1 month = 4 weeks, 1 year = 12 months. "3 posts every week for 1 month" = 12 posts.
+- Never add GST, CGST, SGST, IGST or tax as an item; the app adds GST itself.
+- Only when the user says "month" or "year": 1 month = 4 weeks, 1 year = 12 months ("3 posts every week for 1 month" = 12 posts). Never assume months or weeks that weren't said: "3 posts a week for 3 weeks" = 9; "three videos at 4000 each" = 3 x 4000 = 12000.
 Reply with only a JSON object, no other text, in exactly this shape:
 {"clientName": string, "items": [{"description": string, "amount": number, "gst": number or null}], "gstRate": number or null, "pricesIncludeGst": boolean}
 - pricesIncludeGst: true only if the price already includes GST ("including GST", "GST included", "inclusive", "GST ke saath", "GST mila ke", "जीएसटी सहित", "जीएसटी समेत"). False for "plus GST", "+ GST", "GST alag", "जीएसटी अलग".`;

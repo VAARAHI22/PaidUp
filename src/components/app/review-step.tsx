@@ -184,6 +184,24 @@ export function ReviewStep({
           <p className="text-[14px] text-muted-foreground">
             Most freelance services are charged at 18%. You can change GST for a single item above.
           </p>
+          {totals.taxes.length === 0 && totals.subtotal > 0 && (
+            <div role="alert" className="flex flex-col gap-3 rounded-xl border border-[#e9b872] bg-[#fdf3e3] p-4 sm:flex-row sm:items-center">
+              <p className="flex-1 text-[15px] text-[#6b3d00]">
+                <span className="font-semibold">No GST will be added to this quote.</span> If you&apos;re GST-registered
+                and this work is taxable, choose 18%.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                className="shrink-0"
+                onClick={() =>
+                  update({ rate: 18, items: draft.items.map((i) => (i.rate === 0 ? { ...i, rate: null } : i)) })
+                }
+              >
+                Use 18% GST
+              </Button>
+            </div>
+          )}
         </section>
 
         <section className="rounded-xl border border-border bg-card p-4">

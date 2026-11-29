@@ -15,12 +15,21 @@ export function cleanDraft(raw: unknown, sourceText = ""): DraftedQuote | null {
   const said = detectGst(sourceText);
   const aiRate = typeof r.gstRate === "number" && (GST_RATES as readonly number[]).includes(r.gstRate) ? (r.gstRate as GstRate) : null;
   const included = said.included ?? r.pricesIncludeGst === true;
-  const rate = said.rate ?? (included ? (aiRate || 18) : aiRate) as GstRate | null;
+  // If GST isn't mentioned at all, don't trust the AI's rate: the app's default (18%) applies.
+  const mentionsGst = /gst|जीएसटी|\btax\b/i.test(sourceText);
+  const rate = said.rate ?? (included ? (aiRate || 18) : mentionsGst ? aiRate : null) as GstRate | null;
   const items: DraftedItem[] = Array.isArray(r.items)
     ? r.items
         .map((it) => {
           const o = (it ?? {}) as Record<string, unknown>;
-          const description = typeof o.description === "string" ? o.description.trim().slice(0, 120) : "";
+          const description =
+            typeof o.description === "string"
+              ? o.description
+                  .trim()
+                  // Drop a repeated price like "(₹25,000)" or "(1 x ₹25,000)"; keep "(12 x ₹1,000)".
+                  .replace(/\s*\((?:1\s*x\s*)?₹\s*[\d,]+(?:\.\d+)?\)\s*$/i, "")
+                  .slice(0, 120)
+              : "";
           const rawAmount =
             typeof o.amount === "string" ? Number(o.amount.replace(/[^0-9.]/g, "")) : (o.amount as number);
           let amount = typeof rawAmount === "number" && Number.isFinite(rawAmount) && rawAmount > 0 ? rawAmount : 0;
@@ -32,6 +41,8 @@ export function cleanDraft(raw: unknown, sourceText = ""): DraftedQuote | null {
           return { description, amount: Math.round(amount * 100) / 100, gst: itemGst };
         })
         .filter((it) => it.description || it.amount)
+        // GST is added by PaidUp itself; never keep it as a work item (it would be charged twice).
+        .filter((it) => !/^\s*(?:[cis]?gst|tax|taxes|gst amount|gst @.*|.*\bgst\s*\(?\d+%\)?)\s*$/i.test(it.description))
         .slice(0, 20)
     : [];
   // Safety net: some prices missing, but the text states exactly one amount per item
@@ -112,6 +123,32 @@ export function draftProblems(raw: unknown, sourceText: string): string[] {
   // More prices said than items returned (and no "3 x ₹2,000" style items that combine prices).
   const combined = items.some((it) => typeof it.description === "string" && /\d+\s*x\s*₹?\s*\d/i.test(it.description));
   if (!combined && amounts.length > items.length) out.push("missing items");
+  // Check "12 x ₹2,000"-style workings: the count must come from numbers that were said
+  // (or their products, e.g. 3 a week x 3 weeks = 9), and the unit price must have been said.
+  {
+    const implied = [
+      ...(/month|mahine|महीन/i.test(sourceText) ? [4, 12] : []),
+      ...(/year|saal|साल/i.test(sourceText) ? [12, 52] : []),
+    ];
+    const base = [...saidNumbers, ...implied].filter((n) => n > 0 && n < 1000);
+    const counts = new Set<number>(base);
+    for (const a of base) for (const b of base) {
+      counts.add(a * b);
+      for (const c of base) counts.add(a * b * c);
+    }
+    const prices = new Set([...saidNumbers, ...amounts].map((v) => Math.round(v)));
+    for (const it of items) {
+      const desc = typeof it.description === "string" ? it.description.replace(/(\d),(?=\d)/g, "$1") : "";
+      const m = desc.match(/(\d+)\s*x\s*₹?\s*(\d+(?:\.\d+)?)/i);
+      if (!m) continue;
+      const n = Number(m[1]);
+      const p = Number(m[2]);
+      const amt = Number(String(it.amount ?? "").replace(/[^0-9.]/g, ""));
+      if (!counts.has(n)) out.push(`count ${n} not from the text`);
+      if (!prices.has(Math.round(p))) out.push(`price ${p} not from the text`);
+      if (amt > 0 && Math.round(n * p) !== Math.round(amt)) out.push(`${n} x ${p} is not ${amt}`);
+    }
+  }
   // Every amount should be one the user said (unless it's a "3 x ₹4,000" calculation
   // or prices were said to include GST, which changes them).
   const includesGst = (raw as { pricesIncludeGst?: unknown })?.pricesIncludeGst === true;

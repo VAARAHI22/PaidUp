@@ -35,7 +35,10 @@ export async function POST(request: Request) {
   let lastError = { status: 422, message: "The AI couldn't find any work or prices in that description." };
   let best: { draft: Draft; problems: number; engine: Engine } | null = null;
   const keep = (draft: Draft, problems: number, engine: Engine) => {
-    if (!best || problems < best.problems) best = { draft, problems, engine };
+    // Fewer problems wins; on a tie prefer Claude (more reliable at arithmetic).
+    if (!best || problems < best.problems || (problems === best.problems && engine === "claude")) {
+      best = { draft, problems, engine };
+    }
   };
 
   const hasBackup = Boolean(process.env.ANTHROPIC_API_KEY?.trim());

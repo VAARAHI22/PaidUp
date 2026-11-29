@@ -69,7 +69,9 @@ export function QuoteMaker({ header, onGoPayments }: { header: React.ReactNode; 
       setDraft({
         ...draft,
         clientName: data.clientName || draft.clientName,
-        rate: data.gstRate ?? draft.rate,
+        // A new job starts at 18% unless the description clearly says otherwise
+        // (never carry over the previous quote's GST).
+        rate: data.gstRate ?? 18,
         items: data.items.map((i) => ({
           ...newItem(i.description),
           amount: i.amount ? String(i.amount) : "",
