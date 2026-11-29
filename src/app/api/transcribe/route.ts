@@ -1,6 +1,8 @@
 // Server-only: turns a short voice recording into text using Sarvam speech-to-text.
 // The API key stays on the server and is never sent to the browser.
 
+import { dedupeRepeats } from "@/lib/draft";
+
 const SARVAM_STT_URL = "https://api.sarvam.ai/speech-to-text";
 const MAX_BYTES = 5 * 1024 * 1024; // 30 seconds of compressed audio is far below this
 
@@ -57,7 +59,8 @@ export async function POST(request: Request) {
 
   try {
     const data = (await res.json()) as { transcript?: string };
-    const transcript = (data.transcript ?? "").trim();
+    // Drop words accidentally said twice in a row ("which costs which costs").
+    const transcript = dedupeRepeats((data.transcript ?? "").trim());
     if (!transcript) return fail(422, "Didn't catch anything. Please speak a little closer to the mic.");
     return Response.json({ transcript });
   } catch {

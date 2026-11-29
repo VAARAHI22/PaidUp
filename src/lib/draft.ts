@@ -21,7 +21,9 @@ export function cleanDraft(raw: unknown, sourceText = ""): DraftedQuote | null {
         .map((it) => {
           const o = (it ?? {}) as Record<string, unknown>;
           const description = typeof o.description === "string" ? o.description.trim().slice(0, 120) : "";
-          let amount = typeof o.amount === "number" && Number.isFinite(o.amount) && o.amount > 0 ? o.amount : 0;
+          const rawAmount =
+            typeof o.amount === "string" ? Number(o.amount.replace(/[^0-9.]/g, "")) : (o.amount as number);
+          let amount = typeof rawAmount === "number" && Number.isFinite(rawAmount) && rawAmount > 0 ? rawAmount : 0;
           // If the price was said to include GST, work back to the price before GST.
           if (included && rate && amount) amount = amount / (1 + rate / 100);
           return { description, amount: Math.round(amount * 100) / 100 };
@@ -29,12 +31,17 @@ export function cleanDraft(raw: unknown, sourceText = ""): DraftedQuote | null {
         .filter((it) => it.description || it.amount)
         .slice(0, 20)
     : [];
-  // Safety net: one item with no price, but the text clearly mentions one amount -> use it.
-  if (items.length === 1 && items[0].amount === 0) {
+  // Safety net: some prices missing, but the text states exactly one amount per item
+  // -> fill the missing ones from the text, in the order they were said.
+  if (items.some((it) => it.amount === 0)) {
     const found = moneyAmounts(sourceText);
-    if (found.length === 1) {
-      const amt = included && rate ? found[0] / (1 + rate / 100) : found[0];
-      items[0] = { ...items[0], amount: Math.round(amt * 100) / 100 };
+    if (found.length === items.length) {
+      items.forEach((it, idx) => {
+        if (it.amount === 0) {
+          const amt = included && rate ? found[idx] / (1 + rate / 100) : found[idx];
+          items[idx] = { ...it, amount: Math.round(amt * 100) / 100 };
+        }
+      });
     }
   }
   if (items.length === 0) return null;
@@ -82,4 +89,69 @@ export function moneyAmounts(text: string): number[] {
     if (v >= 500 && v < 100000000) out.add(v);
   }
   return [...out];
+}
+
+/**
+ * Things in an AI draft that don't match what the user said, so we can ask again:
+ * prices missing although the text states them, or numbers in a description that were never said.
+ */
+export function draftProblems(raw: unknown, sourceText: string): string[] {
+  const out: string[] = [];
+  const r = (raw ?? {}) as { items?: { description?: unknown; amount?: unknown }[] };
+  const items = Array.isArray(r.items) ? r.items : [];
+  const said = sourceText.replace(/(\d),(?=\d)/g, "$1");
+  const saidNumbers = new Set((said.match(/\d+(?:\.\d+)?/g) ?? []).map(Number));
+  const amounts = moneyAmounts(sourceText);
+  const zero = items.filter((it) => !(Number(String(it.amount ?? "").replace(/[^0-9.]/g, "")) > 0)).length;
+  if (zero > 0 && amounts.length > 0) out.push("missing prices");
+  // More prices said than items returned (and no "3 x ₹2,000" style items that combine prices).
+  const combined = items.some((it) => typeof it.description === "string" && /\d+\s*x\s*₹?\s*\d/i.test(it.description));
+  if (!combined && amounts.length > items.length) out.push("missing items");
+  for (const it of items) {
+    const desc = typeof it.description === "string" ? it.description.replace(/(\d),(?=\d)/g, "$1") : "";
+    // Ignore "3 x ₹2000"-style workings; check plain counts like "20 pages".
+    const nums = (desc.replace(/\d+\s*x\s*₹?\s*[\d.]+/gi, "").match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
+    if (nums.some((n) => !saidNumbers.has(n))) out.push(`changed number in "${desc}"`);
+  }
+  return out;
+}
+
+/**
+ * Remove words or short phrases accidentally said twice in a row:
+ * "which costs which costs around" -> "which costs around".
+ */
+export function dedupeRepeats(text: string): string {
+  const words = text.trim().split(/\s+/);
+  const norm = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}₹]/gu, "");
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (let n = 4; n >= 1 && !changed; n--) {
+      for (let i = 0; i + 2 * n <= words.length; i++) {
+        const a = words.slice(i, i + n).map(norm);
+        const b = words.slice(i + n, i + 2 * n).map(norm);
+        if (a.every((w, k) => w !== "" && w === b[k])) {
+          words.splice(i + n, n);
+          changed = true;
+          break;
+        }
+      }
+    }
+  }
+  return words.join(" ");
+}
+
+/**
+ * Last resort after retries: any clearly stated price that no item uses is added as its own
+ * item, so no amount is ever silently lost. The user can rename it on the review screen.
+ */
+export function addMissingAmounts(draft: DraftedQuote, sourceText: string): DraftedQuote {
+  if (draft.items.some((it) => /\d+\s*x\s*₹?\s*\d/i.test(it.description))) return draft;
+  const used = new Set(draft.items.map((it) => Math.round(it.amount)));
+  const extra = moneyAmounts(sourceText).filter((v) => !used.has(Math.round(v)));
+  if (extra.length === 0 || draft.items.length + extra.length > 20) return draft;
+  return {
+    ...draft,
+    items: [...draft.items, ...extra.map((amount) => ({ description: "Other work (please describe)", amount }))],
+  };
 }
