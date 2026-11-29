@@ -14,6 +14,18 @@ export type DraftedQuote = {
 };
 
 /** Check and clean whatever the AI sent back. Returns null if it's unusable. */
+/** "Rajkumar's wedding" -> "Rajkumar": the client is the person, not the event. Business names like "Sharma's Bakery" stay. */
+export function clientOnly(name: string): string {
+  const events =
+    "wedding|marriage|shaadi|shadi|engagement|sangeet|mehendi|mehndi|haldi|reception|birthday|bday|anniversary|party|function|event|celebration|baby shower|housewarming|griha pravesh";
+  return name
+    .trim()
+    .replace(new RegExp(`\\s*(?:['’]s|s['’])?\\s+(?:(?:pre|post)[- ]?)?(?:${events})(?:\\s+(?:${events}))*(?:\\s+(?:event|function|party|ceremony|celebration|planning))?$`, "i"), "")
+    // Hindi: "राजकुमार की शादी" -> "राजकुमार"
+    .replace(/\s+(?:की|का|के)\s+(?:शादी|सगाई|संगीत|मेहंदी|हल्दी|रिसेप्शन|जन्मदिन|बर्थडे|पार्टी|सालगिरह|फंक्शन|कार्यक्रम)(?:\s+.*)?$/, "")
+    .trim();
+}
+
 export function cleanDraft(raw: unknown, sourceText = ""): DraftedQuote | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
@@ -84,7 +96,7 @@ export function cleanDraft(raw: unknown, sourceText = ""): DraftedQuote | null {
   }
   if (items.length === 0) return null;
   return {
-    clientName: typeof r.clientName === "string" ? r.clientName.trim().slice(0, 80) : "",
+    clientName: typeof r.clientName === "string" ? clientOnly(r.clientName).slice(0, 80) : "",
     items,
     gstRate: rate,
   };
@@ -189,6 +201,16 @@ export function draftProblems(raw: unknown, sourceText: string, docLang: "en" | 
     for (const it of items) {
       const amt = Math.round(Number(String(it.amount ?? "").replace(/[^0-9.]/g, "")));
       if (amt > 0) usedCount.set(amt, (usedCount.get(amt) ?? 0) + 1);
+    }
+    // Every item needs a name, and its price must be one that was said
+    // (or a worked-out "12 x ₹1,500" total).
+    for (const it of items) {
+      const desc = typeof it.description === "string" ? it.description.trim() : "";
+      const amt = Math.round(Number(String(it.amount ?? "").replace(/[^0-9.]/g, "")));
+      if (!desc) out.push("item without a name");
+      if (amt > 0 && saidCount.size > 0 && !saidCount.has(amt) && !/\d+\s*x\s*₹?\s*\d/i.test(desc)) {
+        out.push(`price ${amt} was never said`);
+      }
     }
     // The exact same item twice (same description and price) is a repeat.
     const seen = new Set<string>();
