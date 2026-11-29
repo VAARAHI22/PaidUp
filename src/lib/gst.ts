@@ -10,6 +10,7 @@ export type LineItem = {
   description: string;
   amount: string;
   rate?: GstRate | null; // this item's own GST rate; missing/null = use the quote's rate
+  gross?: number; // price as said "including GST" (shown as a note; amount is the price before GST)
 };
 
 /** Short note for an item whose GST differs from the quote ("No GST", "5% GST"), else "". */

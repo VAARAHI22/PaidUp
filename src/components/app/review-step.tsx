@@ -134,10 +134,17 @@ export function ReviewStep({
                   inputMode="decimal"
                   className="pl-8"
                   value={item.amount}
-                  onChange={(e) => updateItem(item.id, { amount: e.target.value.replace(/[^0-9.,]/g, "") })}
+                  onChange={(e) =>
+                    updateItem(item.id, { amount: e.target.value.replace(/[^0-9.,]/g, ""), gross: undefined })
+                  }
                   placeholder="Price before GST"
                 />
               </div>
+              {item.gross ? (
+                <p className="-mt-1 text-[14px] text-muted-foreground">
+                  From {formatINR(Math.round(item.gross * 100))} including GST (price before GST shown above).
+                </p>
+              ) : null}
               <NativeSelect
                 aria-label={`Item ${idx + 1} GST`}
                 value={item.rate === undefined || item.rate === null ? "" : String(item.rate)}

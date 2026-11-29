@@ -8,7 +8,9 @@ import { SYSTEM_PROMPT } from "./draft-prompt";
 // The exact shape Claude must reply in (structured outputs guarantee it).
 const QuoteDraftSchema = z.object({
   clientName: z.string(),
-  items: z.array(z.object({ description: z.string(), amount: z.number(), gst: z.number().nullable() })),
+  items: z.array(
+    z.object({ description: z.string(), amount: z.number(), gst: z.number().nullable(), gstIncluded: z.boolean().nullable() })
+  ),
   gstRate: z.number().nullable(),
   pricesIncludeGst: z.boolean(),
 });

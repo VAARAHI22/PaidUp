@@ -76,6 +76,7 @@ export function QuoteMaker({ header, onGoPayments }: { header: React.ReactNode; 
           ...newItem(i.description),
           amount: i.amount ? String(i.amount) : "",
           rate: i.gst ?? null, // this item's own GST, if it differs from the quote
+          gross: i.gross, // price as said, if it included GST
         })),
       });
       const missingPrice = data.items.some((i) => !i.amount);

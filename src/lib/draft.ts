@@ -1,7 +1,12 @@
 // The shape of an AI-drafted quote, shared by the server route and the app.
 import { GST_RATES, type GstRate } from "./gst";
 
-export type DraftedItem = { description: string; amount: number; gst?: GstRate | null }; // amount in rupees, before GST; gst = this item's own rate
+export type DraftedItem = {
+  description: string;
+  amount: number; // rupees, before GST
+  gst?: GstRate | null; // this item's own GST rate
+  gross?: number; // the price as said, when it was said to include GST
+};
 export type DraftedQuote = {
   clientName: string;
   items: DraftedItem[];
@@ -18,6 +23,7 @@ export function cleanDraft(raw: unknown, sourceText = ""): DraftedQuote | null {
   // If GST isn't mentioned at all, don't trust the AI's rate: the app's default (18%) applies.
   const mentionsGst = /gst|जीएसटी|\btax\b/i.test(sourceText);
   const rate = said.rate ?? (included ? (aiRate || 18) : mentionsGst ? aiRate : null) as GstRate | null;
+  const inclGross = includedGstAmounts(sourceText);
   const items: DraftedItem[] = Array.isArray(r.items)
     ? r.items
         .map((it) => {
@@ -28,6 +34,9 @@ export function cleanDraft(raw: unknown, sourceText = ""): DraftedQuote | null {
                   .trim()
                   // Drop a repeated price like "(₹25,000)" or "(1 x ₹25,000)"; keep "(12 x ₹1,000)".
                   .replace(/\s*\((?:1\s*x\s*)?₹\s*[\d,]+(?:\.\d+)?\)\s*$/i, "")
+                  .replace(/\s*\((?:gst included|incl\.? gst|including gst|plus gst|\+ ?gst|no gst)\)\s*/gi, " ")
+                  .replace(/\s+(?:with|including|incl\.?|plus|without)\s+gst\s*$/i, "")
+                  .trim()
                   .slice(0, 120)
               : "";
           const rawAmount =
@@ -37,8 +46,21 @@ export function cleanDraft(raw: unknown, sourceText = ""): DraftedQuote | null {
           const itemGst =
             typeof o.gst === "number" && (GST_RATES as readonly number[]).includes(o.gst) ? (o.gst as GstRate) : null;
           const r = itemGst ?? rate;
-          if (included && r && amount) amount = amount / (1 + r / 100);
-          return { description, amount: Math.round(amount * 100) / 100, gst: itemGst };
+          // Each item can say its price includes GST ("20000 with GST") or not ("2000 plus GST").
+          // Read it from the user's words first ("20000 with GST"), then the AI's answer.
+          const saidIncluded = inclGross.some((g) => Math.abs(g - amount) < 1);
+          const itemIncluded = saidIncluded
+            ? true
+            : said.mixed
+              ? false // mixed "with GST" / "plus GST": only amounts said "with GST" include it
+              : o.gstIncluded === true
+              ? true
+              : o.gstIncluded === false
+                ? false
+                : included;
+          const gross = itemIncluded && r && amount ? amount : undefined;
+          if (gross) amount = amount / (1 + (r as number) / 100);
+          return { description, amount: Math.round(amount * 100) / 100, gst: itemGst, gross };
         })
         .filter((it) => it.description || it.amount)
         // GST is added by PaidUp itself; never keep it as a work item (it would be charged twice).
@@ -73,13 +95,13 @@ export function cleanDraft(raw: unknown, sourceText = ""): DraftedQuote | null {
 export function detectGst(text: string): { rate: GstRate | null; included: boolean | null; mixed?: boolean } {
   const t = text.toLowerCase();
   const no = /(no|without|bina|बिना)\s*(gst|जीएसटी)|(gst|जीएसटी)\s*(nahi|nahin|नहीं)/.test(t);
-  const included = /(including|incl\.?|inclusive( of)?)\s*gst|gst\s*(included|inclusive|ke saath|ke sath|mila ke|milake|sahit|samet)|जीएसटी\s*(सहित|समेत|के साथ|मिलाकर)/.test(t);
+  const included = /(including|incl\.?|inclusive( of)?|with)\s*gst|gst\s*(included|inclusive|ke saath|ke sath|mila ke|milake|sahit|samet)|जीएसटी\s*(सहित|समेत|के साथ|मिलाकर)/.test(t);
   const plus = /(plus|\+|extra|add)\s*gst|gst\s*(alag|extra|additional|lagega|अलग)|जीएसटी\s*(अलग|लगेगा)|plus\s*जीएसटी/.test(t);
   const pct = t.match(/(\d{1,2})\s*%\s*(gst|जीएसटी)|(gst|जीएसटी)\s*@?\s*(\d{1,2})\s*%/);
   const stated = pct ? Number(pct[1] ?? pct[4]) : null;
   const rate = stated !== null && (GST_RATES as readonly number[]).includes(stated) ? (stated as GstRate) : null;
   // Mixed ("website plus GST, posts without GST"): GST differs per item, so the AI decides per item.
-  if (no && (plus || included)) return { rate: rate ?? 18, included: null, mixed: true };
+  if ((no && (plus || included)) || (included && plus)) return { rate: rate ?? 18, included: null, mixed: true };
   if (no) return { rate: 0, included: false };
   if (included) return { rate: rate ?? 18, included: true };
   if (plus) return { rate: rate ?? 18, included: false };
@@ -90,7 +112,7 @@ export function detectGst(text: string): { rate: GstRate | null; included: boole
  * Money amounts written in the text: "₹30,000", "30000", "45k", "1.5 lakh", "20 hazaar".
  * Ignores counts like "5 pages" or "200 photos" and small numbers.
  */
-export function moneyAmounts(text: string): number[] {
+export function moneyAmounts(text: string, includeUnitPrices = false): number[] {
   const t = text.toLowerCase().replace(/(\d),(?=\d)/g, "$1");
   const out: number[] = [];
   const re = /(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*(lakh|lac|l\b|k\b|hazaar|hazar|thousand|हज़ार|हजार|लाख)?(\s*[a-z\u0900-\u097f]+)?/g;
@@ -98,7 +120,8 @@ export function moneyAmounts(text: string): number[] {
     const n = Number(m[1]);
     const unit = m[2] ?? "";
     const next = (m[3] ?? "").trim();
-    if (/^(pages?|photos?|posts?|days?|hours?|hrs?|classes|class|units?|items?|copies|videos?|reels?|months?|weeks?|minutes?|mins?|%|per|each|har)$/.test(next)) continue;
+    if (/^(pages?|photos?|posts?|days?|hours?|hrs?|classes|class|units?|items?|copies|videos?|reels?|months?|weeks?|minutes?|mins?|%)$/.test(next)) continue;
+    if (!includeUnitPrices && /^(per|each|har)$/.test(next)) continue;
     let v = n;
     if (/lakh|lac|^l$|लाख/.test(unit)) v = n * 100000;
     else if (/k|hazaar|hazar|thousand|हज़ार|हजार/.test(unit)) v = n * 1000;
@@ -123,11 +146,41 @@ export function draftProblems(raw: unknown, sourceText: string): string[] {
   // More prices said than items returned (and no "3 x ₹2,000" style items that combine prices).
   const combined = items.some((it) => typeof it.description === "string" && /\d+\s*x\s*₹?\s*\d/i.test(it.description));
   if (!combined && amounts.length > items.length) out.push("missing items");
+  // "3 posts every week for 3 weeks" must become 9 (or x4 per month): check the count.
+  {
+    const m = sourceText.match(/(\d+)\s+[a-z\s]{0,40}?\b(?:every|per|a|each)\s+week\s+for\s+(\d+)\s+(weeks?|months?)/i);
+    if (m) {
+      const expected = Number(m[1]) * Number(m[2]) * (/month/i.test(m[3]) ? 4 : 1);
+      const calcCounts = items
+        .map((it) => (typeof it.description === "string" ? it.description.match(/(\d+)\s*x\s*₹?\s*\d/i) : null))
+        .filter(Boolean)
+        .map((mm) => Number((mm as RegExpMatchArray)[1]));
+      if (calcCounts.length > 0 && !calcCounts.includes(expected)) out.push(`weekly count should be ${expected}`);
+    }
+  }
+  // A "2000 per post" price used as an item's total without a count ("3 x ₹2,000") is a mistake.
+  {
+    const totals = new Set(amounts.map((v) => Math.round(v)));
+    const unitOnly = moneyAmounts(sourceText, true).filter((v) => !totals.has(Math.round(v)));
+    for (const it of items) {
+      const desc = typeof it.description === "string" ? it.description : "";
+      const amt = Math.round(Number(String(it.amount ?? "").replace(/[^0-9.]/g, "")));
+      // "(1 x ₹2,000)" doesn't count as applying a quantity.
+      const calc = desc.match(/(\d+)\s*x\s*₹?\s*\d/i);
+      const appliedCount = calc ? Number(calc[1]) > 1 : false;
+      if (unitOnly.some((u) => Math.round(u) === amt) && !appliedCount) {
+        out.push(`unit price ${amt} used as a total`);
+      }
+    }
+  }
+  // Every price mentioned (including "2000 per post") should belong to some item.
+  if (moneyAmounts(sourceText, true).length > items.length) out.push("missing items (unit prices)");
   // Check "12 x ₹2,000"-style workings: the count must come from numbers that were said
   // (or their products, e.g. 3 a week x 3 weeks = 9), and the unit price must have been said.
   {
     const implied = [
-      ...(/month|mahine|महीन/i.test(sourceText) ? [4, 12] : []),
+      // A month only means 4 weeks when work is "every week" / "per week".
+      ...(/month|mahine|महीन/i.test(sourceText) && /(every|per|a|each)\s+week|weekly|har\s+hafte|हर\s+हफ्ते/i.test(sourceText) ? [4] : []),
       ...(/year|saal|साल/i.test(sourceText) ? [12, 52] : []),
     ];
     const base = [...saidNumbers, ...implied].filter((n) => n > 0 && n < 1000);
@@ -155,7 +208,8 @@ export function draftProblems(raw: unknown, sourceText: string): string[] {
   if (!includesGst) {
     // Allowed: amounts said, plus counts x prices ("8 classes, 500 per class" = 4000).
     const implied = [
-      ...(/month|mahine|महीन/i.test(sourceText) ? [4, 12] : []),
+      // A month only means 4 weeks when work is "every week" / "per week".
+      ...(/month|mahine|महीन/i.test(sourceText) && /(every|per|a|each)\s+week|weekly|har\s+hafte|हर\s+हफ्ते/i.test(sourceText) ? [4] : []),
       ...(/year|saal|साल/i.test(sourceText) ? [12, 52] : []),
     ];
     const nums = [...saidNumbers, ...amounts, ...implied];
@@ -165,6 +219,7 @@ export function draftProblems(raw: unknown, sourceText: string): string[] {
       for (const c of nums) if (a * b * c < 100000000) stated.add(Math.round(a * b * c));
     }
     for (const it of items) {
+      if ((it as { gstIncluded?: unknown }).gstIncluded === true) continue; // price was converted from incl. GST
       const amt = Math.round(Number(String(it.amount ?? "").replace(/[^0-9.]/g, "")));
       const calc = typeof it.description === "string" && /\d+\s*x\s*₹?\s*\d/i.test(it.description);
       if (amt > 0 && !calc && stated.size > 0 && !stated.has(amt)) out.push(`unstated amount ${amt}`);
@@ -210,7 +265,7 @@ export function dedupeRepeats(text: string): string {
  */
 export function addMissingAmounts(draft: DraftedQuote, sourceText: string): DraftedQuote {
   if (draft.items.some((it) => /\d+\s*x\s*₹?\s*\d/i.test(it.description))) return draft;
-  const used = new Set(draft.items.map((it) => Math.round(it.amount)));
+  const used = new Set(draft.items.flatMap((it) => [Math.round(it.amount), ...(it.gross ? [Math.round(it.gross)] : [])]));
   const extra = moneyAmounts(sourceText).filter((v) => !used.has(Math.round(v)));
   if (extra.length === 0 || draft.items.length + extra.length > 20) return draft;
   return {
@@ -260,4 +315,20 @@ export function wordsToNumbers(text: string): string {
     const value = total + current;
     return value >= 1000 ? value.toLocaleString("en-IN") : String(value);
   });
+}
+
+/**
+ * Amounts the user said include GST: "20000 with GST", "₹15,000 including GST", "12k incl GST".
+ * Amounts followed by "plus GST" are not included.
+ */
+export function includedGstAmounts(text: string): number[] {
+  const t = text.replace(/(\d),(?=\d)/g, "$1");
+  const out: number[] = [];
+  const re = /(\d+(?:\.\d+)?)(\s*(?:k|thousand|hazaar|hazar|lakh|lac)\b)?([^\d]{0,30}?)\b(?:with|including|incl\.?|inclusive of)\s+gst/gi;
+  for (const m of t.matchAll(re)) {
+    if (/plus|\+|extra|alag|per\b|each/i.test(m[3] ?? "")) continue; // "2000 per post plus..." is not "with GST"
+    const v = moneyAmounts(`${m[1]}${m[2] ?? ""}`)[0];
+    if (v) out.push(v);
+  }
+  return out;
 }
