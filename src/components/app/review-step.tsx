@@ -213,7 +213,7 @@ export function ReviewStep({
 
         <section className="rounded-xl border border-border bg-card p-4">
           <div className="flex justify-between py-1.5 text-muted-foreground">
-            <span>Subtotal</span>
+            <span>Total amount before tax</span>
             <span>{formatINR(totals.subtotal)}</span>
           </div>
           {totals.taxes.map((t) => (
@@ -229,7 +229,7 @@ export function ReviewStep({
             </div>
           )}
           <div className="mt-2 flex justify-between border-t border-border pt-3 text-lg font-semibold">
-            <span>Total</span>
+            <span>Total amount after tax</span>
             <span>{formatINR(totals.total)}</span>
           </div>
         </section>

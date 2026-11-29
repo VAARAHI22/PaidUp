@@ -332,6 +332,10 @@ export function InvoiceStep({
               ))}
           </ul>
           <div className="mt-2 border-t border-border pt-2">
+            <div className="flex justify-between py-1 font-medium">
+              <span>Total amount before tax</span>
+              <span>{formatINR(totals.subtotal)}</span>
+            </div>
             {totals.taxes.map((t) => (
               <div key={t.label} className="flex justify-between py-1 text-muted-foreground">
                 <span>{t.label}</span>
@@ -344,8 +348,8 @@ export function InvoiceStep({
                 <span>{formatRoundOff(totals.roundOff)}</span>
               </div>
             )}
-            <div className="mt-1 flex justify-between text-lg font-semibold">
-              <span>Total</span>
+            <div className="mt-1 flex justify-between gap-3 border-t border-border pt-2 text-lg font-semibold">
+              <span>Total amount after tax</span>
               <span>{formatINR(totals.total)}</span>
             </div>
           </div>

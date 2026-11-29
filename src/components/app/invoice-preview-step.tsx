@@ -44,7 +44,8 @@ export function InvoicePreviewStep({
       ...lines.map((i) => `${i.description || "Item"}${gstNote(i, rate) ? ` (${gstNote(i, rate)})` : ""}: ${formatINR(toPaise(i.amount))}`),
       ...totals.taxes.map((t) => `${t.label}: ${formatINR(t.paise)}`),
       ...(totals.roundOff ? [`Round off: ${formatRoundOff(totals.roundOff)}`] : []),
-      `Total: ${formatINR(totals.total)}`,
+      `Total amount before tax: ${formatINR(totals.subtotal)}`,
+      `Total amount after tax: ${formatINR(totals.total)}`,
       ...(paidPaise > 0 ? [`Received: ${formatINR(paidPaise)}`, `Balance due: ${formatINR(due)}`] : []),
       ...(upi || bank ? ["", "How to pay:"] : []),
       ...(upi ? [`UPI: ${upi}`] : []),
@@ -118,7 +119,7 @@ export function InvoicePreviewStep({
 
           <div className="ml-auto max-w-xs pt-3">
             <div className="flex justify-between py-1 text-muted-foreground">
-              <span>Subtotal</span>
+              <span>Total amount before tax</span>
               <span>{formatINR(totals.subtotal)}</span>
             </div>
             {totals.taxes.map((t) => (
@@ -134,7 +135,7 @@ export function InvoicePreviewStep({
               </div>
             )}
             <div className="mt-2 flex items-center justify-between rounded-xl bg-brand-soft px-4 py-3">
-              <span className="font-semibold">Total</span>
+              <span className="font-semibold">Total amount after tax</span>
               <span className="font-heading text-2xl font-bold text-primary">{formatINR(totals.total)}</span>
             </div>
             {paidPaise > 0 && (
