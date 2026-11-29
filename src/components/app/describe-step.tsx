@@ -5,7 +5,11 @@ import { Loader2, Mic, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { MAX_SECONDS, useRecorder, type SpeechLang } from "@/hooks/use-recorder";
+import {
+  MAX_SECONDS,
+  useRecorder,
+  type SpeechLang,
+} from "@/hooks/use-recorder";
 import type { DocLang } from "@/lib/doc-labels";
 import { cn } from "@/lib/utils";
 import { BottomBar } from "./app-shell";
@@ -29,14 +33,15 @@ export function DescribeStep({
   setText: (fn: (prev: string) => string) => void;
   lang: SpeechLang;
   setLang: (l: SpeechLang) => void;
-  docLang: DocLang;
+  docLang: DocLang | null; // nothing chosen yet = null
   setDocLang: (l: DocLang) => void;
   drafting: boolean;
   onNext: () => void;
 }) {
   const append = useCallback(
-    (spoken: string) => setText((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken)),
-    [setText]
+    (spoken: string) =>
+      setText((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken)),
+    [setText],
   );
   const { state, seconds, error, start, stop } = useRecorder(append);
   const listening = state === "recording";
@@ -47,10 +52,15 @@ export function DescribeStep({
       <main className="mx-auto w-full max-w-lg flex-1 px-4 pt-6 pb-32">
         <h2 className="text-2xl font-bold">Describe the job</h2>
         <p className="mt-1.5 text-muted-foreground">
-          Say or type it in your own words: who it&apos;s for, what you did and the price.
+          Say or type it in your own words: who it&apos;s for, what you did and
+          the price.
         </p>
 
-        <div className="mt-6 flex gap-2" role="group" aria-label="Speaking language">
+        <div
+          className="mt-6 flex gap-2"
+          role="group"
+          aria-label="Speaking language"
+        >
           {(
             [
               ["en-IN", "English"],
@@ -62,15 +72,12 @@ export function DescribeStep({
               type="button"
               aria-pressed={lang === code}
               disabled={busy}
-              onClick={() => {
-                setLang(code);
-                setDocLang(code === "hi-IN" ? "hi" : "en"); // the quote follows the speaking language
-              }}
+              onClick={() => setLang(code)}
               className={cn(
                 "h-11 rounded-full border px-5 font-medium transition-colors disabled:opacity-60",
                 lang === code
                   ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-card hover:bg-brand-soft"
+                  : "border-border bg-card hover:bg-brand-soft",
               )}
             >
               {label}
@@ -86,7 +93,9 @@ export function DescribeStep({
             aria-label={listening ? "Stop recording" : "Start voice recording"}
             className={cn(
               "inline-flex size-20 items-center justify-center rounded-full text-primary-foreground transition-colors disabled:opacity-70",
-              listening ? "bg-destructive ring-8 ring-destructive/20" : "bg-primary hover:bg-primary/90"
+              listening
+                ? "bg-destructive ring-8 ring-destructive/20"
+                : "bg-primary hover:bg-primary/90",
             )}
           >
             {state === "transcribing" || state === "starting" ? (
@@ -104,13 +113,18 @@ export function DescribeStep({
                 ? "Starting microphone… wait for “Speak now”"
                 : listening
                   ? `Speak now · 0:${String(seconds).padStart(2, "0")} / 0:${MAX_SECONDS}. Tap to finish`
-                : `Tap to speak (up to ${MAX_SECONDS} seconds)`}
+                  : `Tap to speak (up to ${MAX_SECONDS} seconds)`}
           </p>
           {listening && (
-            <div className="mt-2 h-1.5 w-40 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+            <div
+              className="mt-2 h-1.5 w-40 overflow-hidden rounded-full bg-muted"
+              aria-hidden="true"
+            >
               <div
                 className="h-full bg-destructive transition-[width] duration-300"
-                style={{ width: `${Math.min(100, (seconds / MAX_SECONDS) * 100)}%` }}
+                style={{
+                  width: `${Math.min(100, (seconds / MAX_SECONDS) * 100)}%`,
+                }}
               />
             </div>
           )}
@@ -121,10 +135,34 @@ export function DescribeStep({
           )}
         </div>
 
-        <div className="mt-6 rounded-xl border border-border bg-card p-4">
-          <p className="text-[15px] font-medium">Quote &amp; invoice language</p>
-          <p className="mt-0.5 text-[14px] text-muted-foreground">The language your client will see.</p>
-          <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label="Quote and invoice language">
+        <div className="mt-6">
+          <Label htmlFor="job">Or type it here</Label>
+          <Textarea
+            id="job"
+            className="mt-2"
+            value={text}
+            onChange={(e) => setText(() => e.target.value)}
+            placeholder="e.g. Website design for Anil Traders in Delhi, 5 pages, ₹30,000 plus GST"
+          />
+        </div>
+
+        <div
+          className={cn(
+            "mt-6 rounded-xl border bg-card p-4",
+            text.trim() && !docLang ? "border-primary" : "border-border",
+          )}
+        >
+          <p className="text-[15px] font-medium">
+            Select your invoice language
+          </p>
+          <p className="mt-0.5 text-[14px] text-muted-foreground">
+            The quote and invoice your client gets will be in this language.
+          </p>
+          <div
+            className="mt-3 grid grid-cols-2 gap-2"
+            role="group"
+            aria-label="Quote and invoice language"
+          >
             {(
               [
                 ["en", "English"],
@@ -140,7 +178,7 @@ export function DescribeStep({
                   "h-11 rounded-lg border font-medium transition-colors",
                   docLang === code
                     ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border bg-card hover:bg-brand-soft"
+                    : "border-border bg-card hover:bg-brand-soft",
                 )}
               >
                 {label}
@@ -149,20 +187,11 @@ export function DescribeStep({
           </div>
         </div>
 
-        <div className="mt-6">
-          <Label htmlFor="job">Or type it here</Label>
-          <Textarea
-            id="job"
-            className="mt-2"
-            value={text}
-            onChange={(e) => setText(() => e.target.value)}
-            placeholder="e.g. Website design for Anil Traders in Delhi, 5 pages, ₹30,000 plus GST"
-          />
-        </div>
-
         {!text.trim() && (
           <div className="mt-6">
-            <p className="text-[15px] font-medium text-muted-foreground">Try an example</p>
+            <p className="text-[15px] font-medium text-muted-foreground">
+              Try an example
+            </p>
             <ul className="mt-2 space-y-2">
               {examples.map((ex) => (
                 <li key={ex}>
@@ -181,16 +210,28 @@ export function DescribeStep({
       </main>
 
       <BottomBar>
-        <Button size="lg" className="w-full" disabled={!text.trim() || busy || drafting} onClick={onNext}>
-          {drafting ? (
-            <>
-              <Loader2 className="animate-spin" aria-hidden="true" />
-              Drafting with AI…
-            </>
-          ) : (
-            "Draft quote"
+        <div className="flex w-full flex-col gap-2">
+          {text.trim() && !docLang && !busy && (
+            <p className="text-center text-[14px] text-muted-foreground">
+              Select your invoice language to continue
+            </p>
           )}
-        </Button>
+          <Button
+            size="lg"
+            className="w-full"
+            disabled={!text.trim() || !docLang || busy || drafting}
+            onClick={onNext}
+          >
+            {drafting ? (
+              <>
+                <Loader2 className="animate-spin" aria-hidden="true" />
+                Drafting with AI…
+              </>
+            ) : (
+              "Draft quote"
+            )}
+          </Button>
+        </div>
       </BottomBar>
     </>
   );

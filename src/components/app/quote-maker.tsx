@@ -35,7 +35,7 @@ export function QuoteMaker({ header, onGoPayments }: { header: React.ReactNode; 
   const [step, setStep] = useState<Step>("describe");
   const [text, setText] = useState("");
   const [lang, setLang] = useState<SpeechLang>("en-IN");
-  const [docLang, setDocLang] = useState<DocLang>("en"); // language of the quote/invoice
+  const [docLang, setDocLang] = useState<DocLang | null>(null); // language of the quote/invoice: the user must choose
   const [draft, setDraft] = useState<QuoteDraft>(emptyDraft);
   const [quote, setQuote] = useState({ no: "", date: "" });
   const [invoice, setInvoice] = useState<InvoiceDraft | null>(null);
@@ -133,7 +133,7 @@ export function QuoteMaker({ header, onGoPayments }: { header: React.ReactNode; 
       const today = isoDate(new Date());
       setInvoice({
         id: `inv-${Date.now()}`,
-        lang: docLang,
+        lang: docLang ?? "en",
         title: docLang === "hi" ? "इनवॉइस" : "Invoice",
         subtitle: "",
         showSubtitle: false,
@@ -174,6 +174,7 @@ export function QuoteMaker({ header, onGoPayments }: { header: React.ReactNode; 
     setInvoice(null);
     setDraftedFrom("");
     setAiNote(null);
+    setDocLang(null);
     go("describe");
   }
 
@@ -207,7 +208,7 @@ export function QuoteMaker({ header, onGoPayments }: { header: React.ReactNode; 
             draft={draft}
             quoteNo={quote.no}
             date={quote.date}
-            lang={docLang}
+            lang={docLang ?? "en"}
             onInvoice={toInvoice}
             onNew={startOver}
           />
