@@ -2,6 +2,7 @@
 // The API key stays on the server and is never sent to the browser.
 
 import { dedupeRepeats, wordsToNumbers } from "@/lib/draft";
+import { hindiToNumbers } from "@/lib/hindi";
 
 const SARVAM_STT_URL = "https://api.sarvam.ai/speech-to-text";
 const MAX_BYTES = 5 * 1024 * 1024; // 30 seconds of compressed audio is far below this
@@ -63,7 +64,7 @@ export async function POST(request: Request) {
   try {
     const data = (await res.json()) as { transcript?: string };
     // Drop words said twice in a row, and always write spoken numbers as figures.
-    const transcript = wordsToNumbers(dedupeRepeats((data.transcript ?? "").trim()));
+    const transcript = hindiToNumbers(wordsToNumbers(dedupeRepeats((data.transcript ?? "").trim())));
     if (!transcript) return fail(422, "Didn't catch anything. Please speak a little closer to the mic.");
     return Response.json({ transcript });
   } catch {

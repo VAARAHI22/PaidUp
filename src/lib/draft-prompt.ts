@@ -3,7 +3,7 @@
 export const SYSTEM_PROMPT = `You turn an Indian freelancer's description of a job into quote line items.
 The description may be in English, Hindi (Devanagari) or Hinglish.
 Rules:
-- clientName: the person OR business the work was done for. Businesses are common clients: shops, studios, stores, restaurants, firms and companies (e.g. "Sky Nine Fitness Studio", "Anil Traders", "Kavya Exports Pvt Ltd", "Green Leaf Cafe"). Use the full business name exactly as said. "for X", "X ke liye", "X के लिए" all mean X is the client. Write it in English letters (transliterate Hindi, e.g. "अनिल ट्रेडर्स" -> "Anil Traders"), else "".
+- clientName: the person OR business the work was done for. Businesses are common clients: shops, studios, stores, restaurants, firms and companies (e.g. "Sky Nine Fitness Studio", "Anil Traders", "Kavya Exports Pvt Ltd", "Green Leaf Cafe"). Use the full business name exactly as said. "for X", "X ke liye", "X के लिए" all mean X is the client. Write it in English letters (transliterate Hindi letter by letter, e.g. "अनिल ट्रेडर्स" -> "Anil Traders", "अभिनय रेड्डी" -> "Abhinay Reddy" (not Abhinav), "प्रिया" -> "Priya"), else "".
 - items: one entry per separate piece of work. description is short, clear, professional English (max 8 words), e.g. "Logo design", "Wedding photography (1 day)".
 - amount: the price in rupees as a plain number. Understand Indian amounts: "20 hazaar" or "20k" = 20000, "1.5 lakh" = 150000, "₹12,000" = 12000.
 - If each piece of work has its own price, make a separate item for each with its own amount. Never add separate prices together.

@@ -96,9 +96,9 @@ export function cleanDraft(raw: unknown, sourceText = ""): DraftedQuote | null {
  */
 export function detectGst(text: string): { rate: GstRate | null; included: boolean | null; mixed?: boolean } {
   const t = normHindi(text).toLowerCase();
-  const no = /(no|without|bina|बिना)\s*(gst|जीएसटी)|(gst|जीएसटी)\s*(nahi|nahin|नहीं)/.test(t);
-  const included = /(including|incl\.?|inclusive( of)?|with)\s*gst|gst\s*(included|inclusive|ke saath|ke sath|mila ke|milake|sahit|samet)|जीएसटी\s*(सहित|समेत|के साथ|मिलाकर)/.test(t);
-  const plus = /(plus|\+|extra|add)\s*gst|gst\s*(alag|extra|additional|lagega|अलग)|जीएसटी\s*(अलग|लगेगा)|plus\s*जीएसटी/.test(t);
+  const no = /(no|without|bina|बिना|बगैर|baghair)\s*(gst|जीएसटी)|(gst|जीएसटी)\s*(nahi|nahin|नहीं|nahin lagega|नहीं लगेगा)/.test(t);
+  const included = /(including|incl\.?|inclusive( of)?|with)\s*gst|gst\s*(included|inclusive|ke saath|ke sath|mila ke|milake|sahit|samet)|gst\s*(shamil|shaamil|ke saath mein)|जीएसटी\s*(सहित|समेत|के साथ|मिलाकर|मिला कर|शामिल|जोड़कर|जोडकर)|(gst|जीएसटी)\s*(के साथ|ke saath)/.test(t);
+  const plus = /(plus|\+|extra|add)\s*gst|gst\s*(alag|extra|additional|lagega|अलग)|जीएसटी\s*(अलग|लगेगा|ऊपर से|अतिरिक्त|एक्स्ट्रा)|gst\s*(upar se|alag se)|(plus|प्लस|ऊपर से|अतिरिक्त)\s*(gst|जीएसटी)/.test(t);
   const pct = t.match(/(\d{1,2})\s*%\s*(gst|जीएसटी)|(gst|जीएसटी)\s*@?\s*(\d{1,2})\s*%/);
   const stated = pct ? Number(pct[1] ?? pct[4]) : null;
   const rate = stated !== null && (GST_RATES as readonly number[]).includes(stated) ? (stated as GstRate) : null;
@@ -117,13 +117,13 @@ export function detectGst(text: string): { rate: GstRate | null; included: boole
 export function moneyAmounts(text: string, includeUnitPrices = false): number[] {
   const t = text.toLowerCase().replace(/(\d),(?=\d)/g, "$1");
   const out: number[] = [];
-  const re = /(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*(lakh|lac|l\b|k\b|hazaar|hazar|thousand|हज़ार|हजार|लाख)?(\s*[a-z\u0900-\u097f]+)?/g;
+  const re = /(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*(lakh|lac|l\b|k\b|hazaar|hazar|thousand|हज़ार|हजार|लाख)?(?:\s*(?:rupees|rupaye|rs|रुपये|रुपए|रूपये|रुपया))?(\s*[a-z\u0900-\u097f]+)?/g;
   for (const m of t.matchAll(re)) {
     const n = Number(m[1]);
     const unit = m[2] ?? "";
     const next = (m[3] ?? "").trim();
-    if (/^(pages?|photos?|posts?|days?|hours?|hrs?|classes|class|units?|items?|copies|videos?|reels?|months?|weeks?|minutes?|mins?|%)$/.test(next)) continue;
-    if (!includeUnitPrices && /^(per|each|har)$/.test(next)) continue;
+    if (/^(pages?|photos?|posts?|days?|hours?|hrs?|classes|class|units?|items?|copies|videos?|reels?|months?|weeks?|minutes?|mins?|%|पोस्ट|रील|रील्स|वीडियो|फोटो|पेज|क्लास|दिन|हफ्ते|हफ़्ते|सप्ताह|महीने|महीना|माह)$/.test(next)) continue;
+    if (!includeUnitPrices && /^(per|each|har|prati|प्रति|हर)$/.test(next)) continue;
     let v = n;
     if (/lakh|lac|^l$|लाख/.test(unit)) v = n * 100000;
     else if (/k|hazaar|hazar|thousand|हज़ार|हजार/.test(unit)) v = n * 1000;
@@ -145,6 +145,9 @@ export function draftProblems(raw: unknown, sourceText: string): string[] {
   const amounts = moneyAmounts(sourceText);
   const zero = items.filter((it) => !(Number(String(it.amount ?? "").replace(/[^0-9.]/g, "")) > 0)).length;
   if (zero > 0 && amounts.length > 0) out.push("missing prices");
+  // The client's name should be in English letters for the invoice.
+  const client = (raw as { clientName?: unknown })?.clientName;
+  if (typeof client === "string" && /[\u0900-\u097F]/.test(client)) out.push("client name not in English letters");
   // More prices said than items returned (and no "3 x ₹2,000" style items that combine prices).
   const combined = items.some((it) => typeof it.description === "string" && /\d+\s*x\s*₹?\s*\d/i.test(it.description));
   if (!combined && amounts.length > items.length) out.push("missing items");
@@ -323,11 +326,12 @@ export function wordsToNumbers(text: string): string {
  * Amounts followed by "plus GST" are not included.
  */
 export function includedGstAmounts(text: string): number[] {
-  const t = text.replace(/(\d),(?=\d)/g, "$1");
+  const t = normHindi(text).replace(/(\d),(?=\d)/g, "$1");
   const out: number[] = [];
-  const re = /(\d+(?:\.\d+)?)(\s*(?:k|thousand|hazaar|hazar|lakh|lac)\b)?([^\d]{0,30}?)\b(?:with|including|incl\.?|inclusive of)\s+gst/gi;
+  const re = /(\d+(?:\.\d+)?)(\s*(?:k|thousand|hazaar|hazar|lakh|lac)\b)?([^\d]{0,40}?)(?:\b(?:with|including|incl\.?|inclusive of)\s+gst|\bgst\s+(?:included|inclusive|ke\s+saath|ke\s+sath|sahit|shamil|shaamil)|जीएसटी\s*(?:सहित|समेत|शामिल|के\s*साथ|मिलाकर|मिला\s*कर))/gi;
   for (const m of t.matchAll(re)) {
-    if (/plus|\+|extra|alag|per\b|each/i.test(m[3] ?? "")) continue; // "2000 per post plus..." is not "with GST"
+    // "2000 per post with GST" is a price per post including GST; but "plus GST" in between means not included.
+    if (/plus|\+|extra|alag|अलग|ऊपर|अतिरिक्त|प्लस/i.test(m[3] ?? "")) continue;
     const v = moneyAmounts(`${m[1]}${m[2] ?? ""}`)[0];
     if (v) out.push(v);
   }
@@ -348,7 +352,14 @@ export function weeklyCount(sourceText: string): number | null {
   const month = /month|mahin|महीन/i;
   const en = t.match(/(\d+)\s+[a-z\s]{0,40}?\b(?:every|per|a|each)\s+week\s+for\s+(\d+)\s+(weeks?|months?)/i);
   if (en) return Number(en[1]) * Number(en[2]) * (month.test(en[3]) ? 4 : 1);
-  const hi = t.match(/(?:हर|प्रति|har|per)\s*(?:हफ्ते|हफ्ता|सप्ताह|hafte|hafta|week)[^\d]{0,30}?(\d+)\D{0,30}?(\d+)\s*(महीने|महीना|महिने|हफ्ते|सप्ताह|mahine|mahina|months?|hafte|weeks?)/i);
+  const hi = t.match(/(?:हर|प्रति|प्रत्येक|har|per|prati)\s*(?:हफ्ते|हफ्ता|सप्ताह|hafte|hafta|week|saptah)[^\d]{0,30}?(\d+)\D{0,30}?(\d+)\s*(महीने|महीना|महिने|माह|हफ्ते|सप्ताह|mahine|mahina|months?|hafte|weeks?)/i);
   if (hi) return Number(hi[1]) * Number(hi[2]) * (month.test(hi[3]) ? 4 : 1);
+  // Any order: a weekly marker + "N महीने/weeks" + "N posts/reels/videos".
+  const weekly = /(?:every|per|a|each)\s+week|weekly|(?:हर|प्रति|प्रत्येक)\s*(?:हफ्ते|हफ्ता|सप्ताह)|(?:har|prati)\s*(?:hafte|hafta|saptah)/i.test(t);
+  if (weekly) {
+    const dur = t.match(/(\d+)\s*(महीने|महीना|महिने|माह|mahine|mahina|months?|हफ्ते|हफ्तों|सप्ताह|weeks?|hafte)/i);
+    const cnt = t.match(/(\d+)\s*(posts?|पोस्ट|reels?|रील्स?|videos?|वीडियो|photos?|फोटो|stories|स्टोरी|blogs?|ब्लॉग)/i);
+    if (dur && cnt) return Number(cnt[1]) * Number(dur[1]) * (month.test(dur[2]) ? 4 : 1);
+  }
   return null;
 }

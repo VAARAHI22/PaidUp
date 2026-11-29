@@ -64,7 +64,12 @@ export function QuoteMaker({ header, onGoPayments }: { header: React.ReactNode; 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: job }),
       });
-      const data = (await res.json()) as DraftedQuote & { error?: string; engine?: "sarvam" | "claude" };
+      const data = (await res.json()) as DraftedQuote & {
+        error?: string;
+        engine?: "sarvam" | "claude";
+        crossChecked?: boolean;
+        disagreement?: boolean;
+      };
       if (!res.ok || data.error) throw new Error(data.error || "The AI couldn't draft this right now.");
       setDraft({
         ...draft,
@@ -80,12 +85,18 @@ export function QuoteMaker({ header, onGoPayments }: { header: React.ReactNode; 
         })),
       });
       const missingPrice = data.items.some((i) => !i.amount);
-      const by = data.engine === "claude" ? "our backup AI (Sarvam was busy)" : "Sarvam AI";
+      const by = data.crossChecked
+        ? "Sarvam AI and double-checked by our backup AI"
+        : data.engine === "claude"
+          ? "our backup AI (Sarvam was busy)"
+          : "Sarvam AI";
       setAiNote({
-        ok: true,
-        message: missingPrice
-          ? `Drafted by ${by}. Some prices weren't mentioned, so please add them below.`
-          : `Drafted by ${by} from your description. Please check the details before creating the quote.`,
+        ok: !data.disagreement,
+        message: data.disagreement
+          ? "Please double-check: our two AIs read this description differently, so we've used the more careful reading. Check each item and its GST below."
+          : missingPrice
+            ? `Drafted by ${by}. Some prices weren't mentioned, so please add them below.`
+            : `Drafted by ${by} from your description. Please check the details before creating the quote.`,
       });
     } catch (e) {
       // Fall back: start with the description as the first item so the user can carry on.

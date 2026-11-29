@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { GST_RATES, calculateTotals, formatINR, formatRoundOff, type GstRate, type LineItem } from "@/lib/gst";
+import { GST_RATES, calculateTotals, formatINR, formatRoundOff, itemRate, toPaise, type GstRate, type LineItem } from "@/lib/gst";
 import { cn } from "@/lib/utils";
 import { BottomBar } from "./app-shell";
 
@@ -22,6 +22,23 @@ export function newItem(description = ""): LineItem {
 }
 
 export type AiNote = { ok: boolean; message: string } | null;
+
+/** Plain-English summary of how an item was read: count x price, and how GST applies. */
+function readAs(item: LineItem, quoteRate: GstRate): string {
+  const r = itemRate(item, quoteRate);
+  const said = item.gross ? Math.round(item.gross * 100) : toPaise(item.amount);
+  const calc = item.description.replace(/(\d),(?=\d)/g, "$1").match(/(\d+)\s*x\s*₹?\s*(\d+(?:\.\d+)?)/i);
+  const amountPart = calc
+    ? `${calc[1]} × ${formatINR(Math.round(Number(calc[2]) * 100))} = ${formatINR(said)}`
+    : formatINR(said);
+  const gstPart =
+    r === 0
+      ? "no GST"
+      : item.gross
+        ? `price includes ${r}% GST (${formatINR(toPaise(item.amount))} before GST)`
+        : `plus ${r}% GST`;
+  return `${amountPart} · ${gstPart}`;
+}
 
 export function ReviewStep({
   draft,
@@ -140,11 +157,11 @@ export function ReviewStep({
                   placeholder="Price before GST"
                 />
               </div>
-              {item.gross ? (
-                <p className="-mt-1 text-[14px] text-muted-foreground">
-                  From {formatINR(Math.round(item.gross * 100))} including GST (price before GST shown above).
+              {toPaise(item.amount) > 0 && (
+                <p className="-mt-1 rounded-lg bg-muted/60 px-3 py-2 text-[14px] text-muted-foreground">
+                  <span className="font-medium text-foreground">Read as:</span> {readAs(item, draft.rate)}
                 </p>
-              ) : null}
+              )}
               <NativeSelect
                 aria-label={`Item ${idx + 1} GST`}
                 value={item.rate === undefined || item.rate === null ? "" : String(item.rate)}

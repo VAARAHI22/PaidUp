@@ -1,6 +1,8 @@
 // Server-only: turns a job description into quote items using Sarvam AI.
 // The API key is read here on the server and never sent to the browser.
 import { askClaude } from "@/lib/claude-backup";
+import { hindiToNumbers } from "@/lib/hindi";
+import { calculateTotals, type GstRate } from "@/lib/gst";
 import { SYSTEM_PROMPT } from "@/lib/draft-prompt";
 import { addMissingAmounts, cleanDraft, dedupeRepeats, draftProblems, wordsToNumbers } from "@/lib/draft";
 
@@ -17,6 +19,7 @@ export async function POST(request: Request) {
   if (!key) return fail(500, "AI is not set up yet (missing SARVAM_API_KEY).");
 
   let text = "";
+  let original = "";
   try {
     const body = (await request.json()) as { text?: unknown };
     text = typeof body.text === "string" ? body.text.trim() : "";
@@ -24,8 +27,9 @@ export async function POST(request: Request) {
     return fail(400, "Bad request.");
   }
   if (!text) return fail(400, "Please describe the job first.");
+  original = text;
   // "which costs which costs" -> "which costs"; "ten thousand" -> "10,000"
-  text = wordsToNumbers(dedupeRepeats(text));
+  text = hindiToNumbers(wordsToNumbers(dedupeRepeats(text))); // also "बीस हज़ार" -> "20,000"
   if (text.length > 2000) return fail(400, "That description is too long. Please shorten it.");
 
   // The AI is sometimes wrong, slow or empty, so check every answer against what was said.
@@ -49,12 +53,40 @@ export async function POST(request: Request) {
   const deadline = Date.now() + 25_000;
   // With a backup, give Sarvam ~14s (2 tries) and leave time for Claude.
   const sarvamEnd = hasBackup ? Date.now() + 14_000 : deadline;
+
+  // Mostly-Hindi descriptions get a second opinion: Claude reads it at the same time,
+  // and we compare totals. This catches Hindi phrasing our own checks don't know.
+  const devanagari = (original.match(/[\u0900-\u097F]/g) ?? []).length;
+  const letters = (original.match(/[\p{L}]/gu) ?? []).length || 1;
+  const crossCheck = hasBackup && !forceBackup && devanagari / letters > 0.25;
+  let claudeRun: Promise<{ draft: Draft; problems: string[] } | null> | null = null;
+  const claudeAnswer = () => {
+    claudeRun ??= askClaude(text, Math.max(3_000, Math.min(12_000, deadline - Date.now()))).then((c) => {
+      if (!("raw" in c)) {
+        console.warn(`Claude backup failed: ${c.error}`);
+        return null;
+      }
+      const draft = cleanDraft(c.raw, text);
+      return draft ? { draft, problems: draftProblems(c.raw, text) } : null;
+    });
+    return claudeRun;
+  };
+  if (crossCheck) void claudeAnswer(); // start now, in parallel with Sarvam
   for (let attempt = 0; attempt < (forceBackup ? 0 : hasBackup ? 2 : 4); attempt++) {
     const timeLeft = sarvamEnd - Date.now();
     if (timeLeft < 3_000) break;
     const out = await askSarvam(key, text, attempt, Math.min(12_000, timeLeft));
     if ("draft" in out) {
-      if (out.problems.length === 0) return Response.json({ ...out.draft, engine: "sarvam" });
+      if (out.problems.length === 0) {
+        if (!crossCheck) return Response.json({ ...out.draft, engine: "sarvam" });
+        const c = await claudeAnswer();
+        if (!c || c.problems.length > 0) return Response.json({ ...out.draft, engine: "sarvam" });
+        if (Math.abs(quoteTotal(out.draft) - quoteTotal(c.draft)) <= 100) {
+          return Response.json({ ...out.draft, engine: "sarvam", crossChecked: true });
+        }
+        console.warn("Sarvam and Claude disagree on the total; using Claude's reading");
+        return Response.json({ ...c.draft, engine: "claude", disagreement: true });
+      }
       console.warn(`Sarvam answer didn't match the text (attempt ${attempt + 1}): ${out.problems.join(", ")}`);
       keep(out.draft, out.problems.length, "sarvam");
       continue;
@@ -66,17 +98,11 @@ export async function POST(request: Request) {
   if (hasBackup) {
     const timeLeft = deadline - Date.now();
     if (timeLeft >= 3_000) {
-      const c = await askClaude(text, Math.min(12_000, timeLeft));
-      if ("raw" in c) {
-        const draft = cleanDraft(c.raw, text);
-        if (draft) {
-          const problems = draftProblems(c.raw, text);
-          if (problems.length === 0) return Response.json({ ...draft, engine: "claude" });
-          console.warn(`Claude backup answer didn't match the text: ${problems.join(", ")}`);
-          keep(draft, problems.length, "claude");
-        }
-      } else {
-        console.warn(`Claude backup failed: ${c.error}`);
+      const c = await claudeAnswer();
+      if (c) {
+        if (c.problems.length === 0) return Response.json({ ...c.draft, engine: "claude" });
+        console.warn(`Claude backup answer didn't match the text: ${c.problems.join(", ")}`);
+        keep(c.draft, c.problems.length, "claude");
       }
     }
   }
@@ -84,6 +110,12 @@ export async function POST(request: Request) {
   const chosen = best as { draft: Draft; engine: Engine } | null;
   if (chosen) return Response.json({ ...addMissingAmounts(chosen.draft, text), engine: chosen.engine });
   return fail(lastError.status, lastError.message);
+}
+
+/** The quote's total (in paise) for comparing two AI readings. */
+function quoteTotal(d: NonNullable<ReturnType<typeof cleanDraft>>): number {
+  const items = d.items.map((it, i) => ({ id: String(i), description: it.description, amount: String(it.amount), rate: it.gst ?? null }));
+  return calculateTotals(items, (d.gstRate ?? 18) as GstRate, true).total;
 }
 
 type AskResult =
