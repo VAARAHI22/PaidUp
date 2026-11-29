@@ -139,7 +139,12 @@ export function DescribeStep({
         </div>
 
         <div className="mt-6">
-          <Label htmlFor="job">Or type it here</Label>
+          <Label htmlFor="job" className="flex-wrap gap-x-1.5">
+            Or type it here
+            <span className="font-normal text-muted-foreground">
+              (English for now, more languages coming soon)
+            </span>
+          </Label>
           <Textarea
             id="job"
             className="mt-2"
