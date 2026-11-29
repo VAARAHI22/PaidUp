@@ -37,8 +37,8 @@ export function invoiceTax(inv: InvoiceDraft, rate: GstRate) {
   return { registered: true, sameState, rate };
 }
 
-let uid = 1;
-const newId = (p: string) => `${p}-${uid++}`;
+// Must be unique across page reloads, or a new client would replace an old saved one.
+const newId = (p: string) => `${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
 export function InvoiceStep({
   invoice,
