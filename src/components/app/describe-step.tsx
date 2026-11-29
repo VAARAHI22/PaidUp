@@ -74,14 +74,14 @@ export function DescribeStep({
           <button
             type="button"
             onClick={() => (listening ? stop() : start(lang))}
-            disabled={state === "transcribing"}
+            disabled={state === "transcribing" || state === "starting"}
             aria-label={listening ? "Stop recording" : "Start voice recording"}
             className={cn(
               "inline-flex size-20 items-center justify-center rounded-full text-primary-foreground transition-colors disabled:opacity-70",
               listening ? "bg-destructive ring-8 ring-destructive/20" : "bg-primary hover:bg-primary/90"
             )}
           >
-            {state === "transcribing" ? (
+            {state === "transcribing" || state === "starting" ? (
               <Loader2 className="size-8 animate-spin" />
             ) : listening ? (
               <Square className="size-7 fill-current" />
@@ -92,8 +92,10 @@ export function DescribeStep({
           <p className="mt-3 font-medium" aria-live="polite">
             {state === "transcribing"
               ? "Turning your voice into text…"
-              : listening
-                ? `Recording 0:${String(seconds).padStart(2, "0")} / 0:${MAX_SECONDS}. Tap to finish`
+              : state === "starting"
+                ? "Starting microphone… wait for “Speak now”"
+                : listening
+                  ? `Speak now · 0:${String(seconds).padStart(2, "0")} / 0:${MAX_SECONDS}. Tap to finish`
                 : `Tap to speak (up to ${MAX_SECONDS} seconds)`}
           </p>
           {listening && (

@@ -48,7 +48,9 @@ export function cleanDraft(raw: unknown, sourceText = ""): DraftedQuote | null {
           const r = itemGst ?? rate;
           // Each item can say its price includes GST ("20000 with GST") or not ("2000 plus GST").
           // Read it from the user's words first ("20000 with GST"), then the AI's answer.
-          const saidIncluded = inclGross.some((g) => Math.abs(g - amount) < 1);
+          const unit = description.match(/\d+\s*x\s*₹?\s*([\d,]+(?:\.\d+)?)/i);
+          const unitPrice = unit ? Number(unit[1].replace(/,/g, "")) : 0;
+          const saidIncluded = inclGross.some((g) => Math.abs(g - amount) < 1 || (unitPrice > 0 && Math.abs(g - unitPrice) < 1));
           const itemIncluded = saidIncluded
             ? true
             : said.mixed
@@ -93,7 +95,7 @@ export function cleanDraft(raw: unknown, sourceText = ""): DraftedQuote | null {
  * even if the AI wobbles. Returns what was clearly said, or nulls.
  */
 export function detectGst(text: string): { rate: GstRate | null; included: boolean | null; mixed?: boolean } {
-  const t = text.toLowerCase();
+  const t = normHindi(text).toLowerCase();
   const no = /(no|without|bina|बिना)\s*(gst|जीएसटी)|(gst|जीएसटी)\s*(nahi|nahin|नहीं)/.test(t);
   const included = /(including|incl\.?|inclusive( of)?|with)\s*gst|gst\s*(included|inclusive|ke saath|ke sath|mila ke|milake|sahit|samet)|जीएसटी\s*(सहित|समेत|के साथ|मिलाकर)/.test(t);
   const plus = /(plus|\+|extra|add)\s*gst|gst\s*(alag|extra|additional|lagega|अलग)|जीएसटी\s*(अलग|लगेगा)|plus\s*जीएसटी/.test(t);
@@ -146,11 +148,10 @@ export function draftProblems(raw: unknown, sourceText: string): string[] {
   // More prices said than items returned (and no "3 x ₹2,000" style items that combine prices).
   const combined = items.some((it) => typeof it.description === "string" && /\d+\s*x\s*₹?\s*\d/i.test(it.description));
   if (!combined && amounts.length > items.length) out.push("missing items");
-  // "3 posts every week for 3 weeks" must become 9 (or x4 per month): check the count.
+  // "3 posts every week for 3 weeks" must become 9 (or x4 per month), in English or Hindi.
   {
-    const m = sourceText.match(/(\d+)\s+[a-z\s]{0,40}?\b(?:every|per|a|each)\s+week\s+for\s+(\d+)\s+(weeks?|months?)/i);
-    if (m) {
-      const expected = Number(m[1]) * Number(m[2]) * (/month/i.test(m[3]) ? 4 : 1);
+    const expected = weeklyCount(sourceText);
+    if (expected) {
       const calcCounts = items
         .map((it) => (typeof it.description === "string" ? it.description.match(/(\d+)\s*x\s*₹?\s*\d/i) : null))
         .filter(Boolean)
@@ -180,7 +181,7 @@ export function draftProblems(raw: unknown, sourceText: string): string[] {
   {
     const implied = [
       // A month only means 4 weeks when work is "every week" / "per week".
-      ...(/month|mahine|महीन/i.test(sourceText) && /(every|per|a|each)\s+week|weekly|har\s+hafte|हर\s+हफ्ते/i.test(sourceText) ? [4] : []),
+      ...(/month|mahine|महीन/i.test(sourceText) && /(every|per|a|each)\s+week|weekly|har\s+hafte|हर\s+हफ्ते|हर\s+सप्ताह|प्रति\s+सप्ताह/i.test(normHindi(sourceText)) ? [4] : []),
       ...(/year|saal|साल/i.test(sourceText) ? [12, 52] : []),
     ];
     const base = [...saidNumbers, ...implied].filter((n) => n > 0 && n < 1000);
@@ -209,7 +210,7 @@ export function draftProblems(raw: unknown, sourceText: string): string[] {
     // Allowed: amounts said, plus counts x prices ("8 classes, 500 per class" = 4000).
     const implied = [
       // A month only means 4 weeks when work is "every week" / "per week".
-      ...(/month|mahine|महीन/i.test(sourceText) && /(every|per|a|each)\s+week|weekly|har\s+hafte|हर\s+हफ्ते/i.test(sourceText) ? [4] : []),
+      ...(/month|mahine|महीन/i.test(sourceText) && /(every|per|a|each)\s+week|weekly|har\s+hafte|हर\s+हफ्ते|हर\s+सप्ताह|प्रति\s+सप्ताह/i.test(normHindi(sourceText)) ? [4] : []),
       ...(/year|saal|साल/i.test(sourceText) ? [12, 52] : []),
     ];
     const nums = [...saidNumbers, ...amounts, ...implied];
@@ -331,4 +332,23 @@ export function includedGstAmounts(text: string): number[] {
     if (v) out.push(v);
   }
   return out;
+}
+
+/** Remove the Hindi nukta (the dot in "फ़") so "हफ़्ते" and "हफ्ते" match the same patterns. */
+export function normHindi(text: string): string {
+  return text.normalize("NFC").replace(/\u093C/g, "");
+}
+
+/**
+ * Expected count for weekly work, e.g. "3 posts every week for 3 weeks" = 9,
+ * "हर हफ़्ते 2 post 1 महीने" = 8, "har hafte 2 post 1 mahine" = 8. Null if not weekly.
+ */
+export function weeklyCount(sourceText: string): number | null {
+  const t = normHindi(sourceText);
+  const month = /month|mahin|महीन/i;
+  const en = t.match(/(\d+)\s+[a-z\s]{0,40}?\b(?:every|per|a|each)\s+week\s+for\s+(\d+)\s+(weeks?|months?)/i);
+  if (en) return Number(en[1]) * Number(en[2]) * (month.test(en[3]) ? 4 : 1);
+  const hi = t.match(/(?:हर|प्रति|har|per)\s*(?:हफ्ते|हफ्ता|सप्ताह|hafte|hafta|week)[^\d]{0,30}?(\d+)\D{0,30}?(\d+)\s*(महीने|महीना|महिने|हफ्ते|सप्ताह|mahine|mahina|months?|hafte|weeks?)/i);
+  if (hi) return Number(hi[1]) * Number(hi[2]) * (month.test(hi[3]) ? 4 : 1);
+  return null;
 }

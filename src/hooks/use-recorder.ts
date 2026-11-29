@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type SpeechLang = "en-IN" | "hi-IN";
-export type RecorderState = "idle" | "recording" | "transcribing";
+export type RecorderState = "idle" | "starting" | "recording" | "transcribing";
 
 export const MAX_SECONDS = 30; // Sarvam's limit per recording
 
@@ -73,10 +73,13 @@ export function useRecorder(onText: (text: string) => void) {
         setError("This browser can't record audio. Try Chrome or Safari, or type instead.");
         return;
       }
+      // Show "Starting microphone…" until it's truly recording, so the first word isn't lost.
+      setState("starting");
       let stream: MediaStream;
       try {
         stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
       } catch {
+        setState("idle");
         setError("Microphone access was blocked. Allow it in your browser settings, or type instead.");
         return;
       }
@@ -101,15 +104,18 @@ export function useRecorder(onText: (text: string) => void) {
         void send(blob, type);
       };
       recRef.current = rec;
+      // Only say "Speak now" once audio is actually being captured.
+      rec.onstart = () => {
+        setSeconds(0);
+        setState("recording");
+        const startedAt = Date.now();
+        timerRef.current = setInterval(() => {
+          const s = Math.floor((Date.now() - startedAt) / 1000);
+          setSeconds(s);
+          if (s >= MAX_SECONDS - 1) stop();
+        }, 250);
+      };
       rec.start();
-      setSeconds(0);
-      setState("recording");
-      const startedAt = Date.now();
-      timerRef.current = setInterval(() => {
-        const s = Math.floor((Date.now() - startedAt) / 1000);
-        setSeconds(s);
-        if (s >= MAX_SECONDS - 1) stop();
-      }, 250);
     },
     [cleanup, send, stop]
   );
