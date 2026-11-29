@@ -6,10 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { calculateTotals, formatINR, formatRoundOff, toPaise, type GstRate, type LineItem, gstNote } from "@/lib/gst";
+import { calculateTotals, formatINR, formatRoundOff, toPaise, type GstRate, type LineItem, gstNote, itemRate } from "@/lib/gst";
 import { emptyParty, partyProblems, problemMessage, stateName, type Party } from "@/lib/india";
 import type { PaymentDetails } from "@/lib/payment";
-import type { DocLang } from "@/lib/doc-labels";
+import { inclGstNote, type DocLang } from "@/lib/doc-labels";
 import { KEYS, addDays, daysBetweenIso, load, save } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 import { BottomBar } from "./app-shell";
@@ -367,6 +367,11 @@ export function InvoiceStep({
                     {gstNote(i, rate) && (
                     <span className="ml-1.5 text-[13px] text-muted-foreground">({gstNote(i, rate)})</span>
                   )}
+                    {inclGstNote(i, itemRate(i, tax.rate), "en", formatINR, toPaise) && (
+                      <span className="mt-0.5 block text-[13px] text-muted-foreground">
+                        {inclGstNote(i, itemRate(i, tax.rate), "en", formatINR, toPaise)}
+                      </span>
+                    )}
                   </span>
                   <span className="shrink-0">{formatINR(toPaise(i.amount))}</span>
                 </li>
