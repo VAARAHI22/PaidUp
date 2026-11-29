@@ -76,7 +76,7 @@ export function detectGst(text: string): { rate: GstRate | null; included: boole
  */
 export function moneyAmounts(text: string): number[] {
   const t = text.toLowerCase().replace(/(\d),(?=\d)/g, "$1");
-  const out = new Set<number>();
+  const out: number[] = [];
   const re = /(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*(lakh|lac|l\b|k\b|hazaar|hazar|thousand|हज़ार|हजार|लाख)?(\s*[a-z\u0900-\u097f]+)?/g;
   for (const m of t.matchAll(re)) {
     const n = Number(m[1]);
@@ -86,9 +86,9 @@ export function moneyAmounts(text: string): number[] {
     let v = n;
     if (/lakh|lac|^l$|लाख/.test(unit)) v = n * 100000;
     else if (/k|hazaar|hazar|thousand|हज़ार|हजार/.test(unit)) v = n * 1000;
-    if (v >= 500 && v < 100000000) out.add(v);
+    if (v >= 500 && v < 100000000) out.push(v);
   }
-  return [...out];
+  return out;
 }
 
 /**
@@ -107,6 +107,23 @@ export function draftProblems(raw: unknown, sourceText: string): string[] {
   // More prices said than items returned (and no "3 x ₹2,000" style items that combine prices).
   const combined = items.some((it) => typeof it.description === "string" && /\d+\s*x\s*₹?\s*\d/i.test(it.description));
   if (!combined && amounts.length > items.length) out.push("missing items");
+  // Every amount should be one the user said (unless it's a "3 x ₹4,000" calculation
+  // or prices were said to include GST, which changes them).
+  const includesGst = (raw as { pricesIncludeGst?: unknown })?.pricesIncludeGst === true;
+  if (!includesGst) {
+    // Allowed: amounts said, plus counts x prices ("8 classes, 500 per class" = 4000).
+    const nums = [...saidNumbers, ...amounts];
+    const stated = new Set(amounts.map((v) => Math.round(v)));
+    for (const a of nums) for (const b of nums) {
+      stated.add(Math.round(a * b));
+      for (const c of nums) if (a * b * c < 100000000) stated.add(Math.round(a * b * c));
+    }
+    for (const it of items) {
+      const amt = Math.round(Number(String(it.amount ?? "").replace(/[^0-9.]/g, "")));
+      const calc = typeof it.description === "string" && /\d+\s*x\s*₹?\s*\d/i.test(it.description);
+      if (amt > 0 && !calc && stated.size > 0 && !stated.has(amt)) out.push(`unstated amount ${amt}`);
+    }
+  }
   for (const it of items) {
     const desc = typeof it.description === "string" ? it.description.replace(/(\d),(?=\d)/g, "$1") : "";
     // Ignore "3 x ₹2000"-style workings; check plain counts like "20 pages".
@@ -154,4 +171,47 @@ export function addMissingAmounts(draft: DraftedQuote, sourceText: string): Draf
     ...draft,
     items: [...draft.items, ...extra.map((amount) => ({ description: "Other work (please describe)", amount }))],
   };
+}
+
+const SMALL_NUMBERS: Record<string, number> = {
+  zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
+  ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16,
+  seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fourty: 40,
+  fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90,
+};
+const SCALES: Record<string, number> = {
+  hundred: 100, thousand: 1000, lakh: 100000, lakhs: 100000, lac: 100000, lacs: 100000,
+  crore: 10000000, crores: 10000000, million: 1000000,
+};
+
+/**
+ * Write spoken numbers as figures, so dictation is always consistent:
+ * "ten thousand" -> "10,000", "twenty five thousand rupees" -> "25,000 rupees", "twenty pages" -> "20 pages".
+ */
+export function wordsToNumbers(text: string): string {
+  const word = `(?:${[...Object.keys(SMALL_NUMBERS), ...Object.keys(SCALES)].join("|")})`;
+  const run = new RegExp(`\\b${word}(?:(?:[\\s-]+(?:and[\\s-]+)?)${word})*\\b`, "gi");
+  return text.replace(run, (match: string, offset: number) => {
+    // Leave names alone: a capitalised number word in the middle of a sentence ("Sky Nine Fitness")
+    // is part of a name, not an amount.
+    const before = text.slice(0, offset).trimEnd();
+    const midSentence = before !== "" && !/[.!?:;\n]$/.test(before);
+    if (midSentence && /^[A-Z]/.test(match)) return match;
+    // A scale word on its own ("1.5 lakh", "20 thousand") is already part of a figure: leave it.
+    const words = match.toLowerCase().split(/[\s-]+/);
+    if (!words.some((w) => w in SMALL_NUMBERS)) return match;
+    let total = 0;
+    let current = 0;
+    for (const w of words) {
+      if (w === "and") continue;
+      if (w in SMALL_NUMBERS) current += SMALL_NUMBERS[w];
+      else if (w === "hundred") current = (current || 1) * 100;
+      else if (w in SCALES) {
+        total += (current || 1) * SCALES[w];
+        current = 0;
+      }
+    }
+    const value = total + current;
+    return value >= 1000 ? value.toLocaleString("en-IN") : String(value);
+  });
 }

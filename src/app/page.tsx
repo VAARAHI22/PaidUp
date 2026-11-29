@@ -252,7 +252,7 @@ export default function Home() {
                 <span className="text-[15px] text-muted-foreground">0:12</span>
               </div>
               <p className="mt-4 leading-relaxed">
-                &ldquo;Priya Sharma, Pune ke liye logo aur brand guide banaya. Total 20 hazaar plus GST.&rdquo;
+                &ldquo;Priya Sharma, Pune ke liye logo banaya 12 hazaar ka, aur brand guide 8 hazaar ka. Plus GST.&rdquo;
               </p>
             </div>
             <div className="flex justify-center text-primary" aria-hidden="true">

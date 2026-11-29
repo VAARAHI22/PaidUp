@@ -1,6 +1,6 @@
 // Server-only: turns a job description into quote items using Sarvam AI.
 // The API key is read here on the server and never sent to the browser.
-import { addMissingAmounts, cleanDraft, dedupeRepeats, draftProblems } from "@/lib/draft";
+import { addMissingAmounts, cleanDraft, dedupeRepeats, draftProblems, wordsToNumbers } from "@/lib/draft";
 
 const SARVAM_URL = "https://api.sarvam.ai/v1/chat/completions";
 
@@ -40,15 +40,20 @@ export async function POST(request: Request) {
     return fail(400, "Bad request.");
   }
   if (!text) return fail(400, "Please describe the job first.");
-  text = dedupeRepeats(text); // "which costs which costs" -> "which costs"
+  // "which costs which costs" -> "which costs"; "ten thousand" -> "10,000"
+  text = wordsToNumbers(dedupeRepeats(text));
   if (text.length > 2000) return fail(400, "That description is too long. Please shorten it.");
 
   // The AI is sometimes wrong or empty, so check its answer against what was said
   // and ask again (up to 4 times). Keep the best answer seen.
   let lastError = { status: 422, message: "The AI couldn't find any work or prices in that description." };
   let best: { draft: NonNullable<ReturnType<typeof cleanDraft>>; problems: number } | null = null;
+  // Never keep someone waiting long: stop retrying after about 25 seconds in total.
+  const deadline = Date.now() + 25_000;
   for (let attempt = 0; attempt < 4; attempt++) {
-    const out = await askSarvam(key, text, attempt);
+    const timeLeft = deadline - Date.now();
+    if (timeLeft < 3_000) break;
+    const out = await askSarvam(key, text, attempt, Math.min(12_000, timeLeft));
     if ("draft" in out) {
       if (out.problems.length === 0) return Response.json(out.draft);
       console.warn(`Sarvam answer didn't match the text (attempt ${attempt + 1}): ${out.problems.join(", ")}`);
@@ -66,7 +71,7 @@ type AskResult =
   | { draft: NonNullable<ReturnType<typeof cleanDraft>>; problems: string[] }
   | { error: { status: number; message: string }; final: boolean };
 
-async function askSarvam(key: string, text: string, attempt: number): Promise<AskResult> {
+async function askSarvam(key: string, text: string, attempt: number, timeoutMs: number): Promise<AskResult> {
   let res: Response;
   try {
     res = await fetch(SARVAM_URL, {
@@ -87,7 +92,7 @@ async function askSarvam(key: string, text: string, attempt: number): Promise<As
         reasoning_effort: "low",
         response_format: { type: "json_object" },
       }),
-      signal: AbortSignal.timeout(30_000),
+      signal: AbortSignal.timeout(timeoutMs),
       cache: "no-store",
     });
   } catch {
@@ -98,7 +103,11 @@ async function askSarvam(key: string, text: string, attempt: number): Promise<As
     const detail = await res.text().catch(() => "");
     console.error("Sarvam error", res.status, detail.slice(0, 300));
     if (res.status === 403) return { error: { status: 502, message: "The AI key was not accepted. Please check SARVAM_API_KEY." }, final: true };
-    if (res.status === 429) return { error: { status: 503, message: "The AI is busy right now. Please try again in a minute." }, final: true };
+    if (res.status === 429) {
+      // Rate limited: wait a moment, then let the loop try again.
+      await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+      return { error: { status: 503, message: "The AI is busy right now. Please try again in a minute." }, final: false };
+    }
     return { error: { status: 502, message: "The AI couldn't draft this right now. Please try again." }, final: false };
   }
 

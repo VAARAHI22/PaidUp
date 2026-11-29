@@ -1,7 +1,7 @@
 // Server-only: turns a short voice recording into text using Sarvam speech-to-text.
 // The API key stays on the server and is never sent to the browser.
 
-import { dedupeRepeats } from "@/lib/draft";
+import { dedupeRepeats, wordsToNumbers } from "@/lib/draft";
 
 const SARVAM_STT_URL = "https://api.sarvam.ai/speech-to-text";
 const MAX_BYTES = 5 * 1024 * 1024; // 30 seconds of compressed audio is far below this
@@ -33,7 +33,10 @@ export async function POST(request: Request) {
   // Hindi: keep English words (GST, logo, design) in English and Hindi in Devanagari.
   body.append("mode", lang === "hi-IN" ? "codemix" : "transcribe");
   body.append("language_code", lang);
-  body.append("keyterms", JSON.stringify(["GST", "UPI", "invoice", "quote", "logo", "website", "design", "lakh", "hazaar"]));
+  body.append(
+    "keyterms",
+    JSON.stringify(["GST", "UPI", "invoice", "quote", "logo", "website", "design", "lakh", "hazaar", "wedding", "photography", "album", "brand guide", "social media", "reels"])
+  );
 
   let res: Response;
   try {
@@ -59,8 +62,8 @@ export async function POST(request: Request) {
 
   try {
     const data = (await res.json()) as { transcript?: string };
-    // Drop words accidentally said twice in a row ("which costs which costs").
-    const transcript = dedupeRepeats((data.transcript ?? "").trim());
+    // Drop words said twice in a row, and always write spoken numbers as figures.
+    const transcript = wordsToNumbers(dedupeRepeats((data.transcript ?? "").trim()));
     if (!transcript) return fail(422, "Didn't catch anything. Please speak a little closer to the mic.");
     return Response.json({ transcript });
   } catch {
