@@ -301,6 +301,24 @@ export function draftProblems(raw: unknown, sourceText: string, docLang: "en" | 
 }
 
 /**
+ * Keep only the corrected number when someone fixes themselves:
+ * "2000, sorry, 20000" / "2000 I mean 20000" / "2000 नहीं 20000" -> "20000".
+ */
+export function applyCorrections(text: string): string {
+  const num = String.raw`₹?\s*\d[\d,]*(?:\.\d+)?(?:\s*(?:k|thousand|lakh|lac|हज़ार|हजार|लाख)\b)?(?:\s*(?:rupees|rs\.?|रुपये|रुपए))?`;
+  const fix = String.raw`(?:sorry,?\s*(?:i\s+mean|no|not)?|i\s+mean|i\s+meant|correction|actually|not\s+that|matlab|सॉरी|माफ़\s*कीजिए|मतलब|नहीं\s*नहीं|नहीं)`;
+  const re = new RegExp(String.raw`(${num})\s*[,.\-–]?\s*${fix}\s*[,.\-–:]?\s*(${num})`, "giu");
+  let out = text;
+  // Repeat for chains like "2000, sorry, 20000, sorry, 25000".
+  for (let i = 0; i < 3; i++) {
+    const next = out.replace(re, (m: string, _wrong: string, right: string) => (m.match(/^\s+/)?.[0] ?? "") + right.trim());
+    if (next === out) break;
+    out = next;
+  }
+  return out;
+}
+
+/**
  * Remove words or short phrases accidentally said twice in a row:
  * "which costs which costs around" -> "which costs around".
  */

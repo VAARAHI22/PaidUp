@@ -4,7 +4,7 @@ import { askClaude } from "@/lib/claude-backup";
 import { hindiToNumbers, normalizeGstWords } from "@/lib/hindi";
 import { calculateTotals, type GstRate } from "@/lib/gst";
 import { HINDI_OUTPUT, SYSTEM_PROMPT } from "@/lib/draft-prompt";
-import { addMissingAmounts, cleanDraft, dedupeRepeats, draftProblems, wordsToNumbers } from "@/lib/draft";
+import { addMissingAmounts, applyCorrections, cleanDraft, dedupeRepeats, draftProblems, wordsToNumbers } from "@/lib/draft";
 
 const SARVAM_URL = "https://api.sarvam.ai/v1/chat/completions";
 
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
   if (!text) return fail(400, "Please describe the job first.");
   original = text;
   // "which costs which costs" -> "which costs"; "ten thousand" -> "10,000"
-  text = normalizeGstWords(hindiToNumbers(wordsToNumbers(dedupeRepeats(text)))); // also "बीस हज़ार" -> "20,000"
+  text = normalizeGstWords(applyCorrections(hindiToNumbers(wordsToNumbers(dedupeRepeats(text))))); // also "बीस हज़ार" -> "20,000"
   if (text.length > 2000) return fail(400, "That description is too long. Please shorten it.");
 
   // The AI is sometimes wrong, slow or empty, so check every answer against what was said.
