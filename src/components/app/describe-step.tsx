@@ -56,10 +56,13 @@ export function DescribeStep({
           the price.
         </p>
 
+        <p id="speak-lang-label" className="mt-6 font-medium">
+          I&apos;ll speak in
+        </p>
         <div
-          className="mt-6 flex gap-2"
+          className="mt-2 flex gap-2"
           role="group"
-          aria-label="Speaking language"
+          aria-labelledby="speak-lang-label"
         >
           {(
             [
