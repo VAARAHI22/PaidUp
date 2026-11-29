@@ -57,7 +57,7 @@ const tools = [
 
 const steps = [
   { title: "Speak the job", body: "Record a voice note or type a few lines in English or Hindi." },
-  { title: "Client accepts, invoice is ready", body: "Share the quote on WhatsApp. One tap turns it into an invoice." },
+  { title: "Share the quote, then invoice in one tap", body: "Send the quote on WhatsApp. When the client agrees, one tap turns it into an invoice with a UPI QR code." },
   { title: "Get paid without the awkwardness", body: "See who owes you and send polite reminders until the money arrives." },
 ];
 
@@ -68,7 +68,7 @@ const faqs = [
   },
   {
     q: "Can I speak in Hindi?",
-    a: "Yes. You can describe the job in English, Hindi or a mix of both. The quote itself is written in clear English for your client.",
+    a: "Yes. You can describe the job in English, Hindi or a mix of both. Your client can get the quote and invoice in English or Hindi; you choose with one button.",
   },
   {
     q: "How does PaidUp handle GST?",

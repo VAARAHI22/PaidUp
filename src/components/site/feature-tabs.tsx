@@ -26,7 +26,7 @@ const tabs: Tab[] = [
     id: "invoices",
     label: "Invoices",
     title: "One tap from quote to invoice",
-    body: "When your client accepts, the quote becomes an invoice with your details, their details and a due date already filled in.",
+    body: "When your client agrees, one tap turns the quote into an invoice with your details, their details and a due date already filled in.",
     points: ["Auto invoice numbers", "Due dates and terms", "Download as PDF"],
   },
   {
