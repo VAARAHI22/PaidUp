@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   Laptop,
   CalendarHeart,
+  Check,
 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Logo } from "@/components/site/logo";
@@ -28,6 +29,14 @@ const trust = [
   { icon: QrCode, label: "UPI QR on every invoice" },
   { icon: Languages, label: "English and Hindi" },
   { icon: BellRing, label: "Polite reminders" },
+];
+
+// Late-payment figures for India, each from a named report (see links on the page).
+const problemStats = [
+  { figure: "94%", text: "of Indian firms had customers pay later than agreed in the past 12 months.", source: "Coface, 2026" },
+  { figure: "63%", text: "of credit-based B2B sales in India are hit by overdue invoices.", source: "Atradius, 2025" },
+  { figure: "64%", text: "of Indian firms faced at least one customer payment default in the past 12 months.", source: "Coface, 2026" },
+  { figure: "7%", text: "of B2B invoices in India end up as bad debts that are never paid.", source: "Atradius, 2025" },
 ];
 
 const audiences = [
@@ -159,22 +168,27 @@ export default function Home() {
               Getting paid shouldn&apos;t be the hardest part of the job.
             </h2>
             <p className="mt-3 max-w-xl text-muted-foreground">Late payments are the norm in India, not the exception.</p>
+
             <dl className="mt-8 grid gap-4 sm:grid-cols-2">
-              <div className="rounded-xl bg-brand-soft p-5 sm:p-6">
-                <dt className="font-heading text-5xl font-bold text-primary">63%</dt>
-                <dd className="mt-2 text-[17px] leading-snug">
-                  of credit-based B2B sales in India are hit by overdue invoices.
-                </dd>
-              </div>
-              <div className="rounded-xl bg-brand-soft p-5 sm:p-6">
-                <dt className="font-heading text-5xl font-bold text-primary">7%</dt>
-                <dd className="mt-2 text-[17px] leading-snug">
-                  of B2B invoices in India end up as bad debts that are never paid.
-                </dd>
-              </div>
+              {problemStats.map((st) => (
+                <div key={st.figure} className="rounded-xl bg-brand-soft p-5 sm:p-6">
+                  <dt className="font-heading text-5xl font-bold text-primary">{st.figure}</dt>
+                  <dd className="mt-2 text-[17px] leading-snug">{st.text}</dd>
+                  <dd className="mt-2 text-[13px] text-muted-foreground">{st.source}</dd>
+                </div>
+              ))}
             </dl>
             <p className="mt-4 text-[14px] text-muted-foreground">
-              Source:{" "}
+              Sources:{" "}
+              <a
+                href="https://www.coface.kr/news-economy-and-insights/coface-apac-payment-survey-2026-india-s-growth-story-faces-a-payment-risk-reality-check"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-2 hover:text-foreground"
+              >
+                Coface APAC Payment Survey 2026 (511 firms in India)
+              </a>
+              ;{" "}
               <a
                 href="https://group.atradius.com/knowledge-and-research/reports/b2b-payment-practices-trends-india-2025"
                 target="_blank"
@@ -182,13 +196,54 @@ export default function Home() {
                 className="underline underline-offset-2 hover:text-foreground"
               >
                 Atradius Payment Practices Barometer, India 2025
-              </a>{" "}
-              (published July 2025).
+              </a>
+              ;{" "}
+              <a
+                href="https://atradius.us/reports/payment-practices-barometer-b2b-payment-practices-trends-india-2024.html"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-2 hover:text-foreground"
+              >
+                India 2024
+              </a>
+              .
             </p>
-            <p className="mt-6 max-w-2xl text-[17px] font-medium">
-              PaidUp helps you get paid on time: clear GST invoices, a UPI QR code to pay in seconds, and polite
-              reminders that track exactly who still owes you.
-            </p>
+
+            <div className="mt-10 grid gap-6 md:grid-cols-2 md:gap-10">
+              <div>
+                <h3 className="text-xl font-bold">What late payments cost</h3>
+                <p className="mt-2 leading-relaxed text-muted-foreground">
+                  Indian businesses waited <span className="font-semibold text-foreground">34 days on average</span>{" "}
+                  beyond the due date to turn invoices into cash (Atradius, India 2024). For a freelancer, that&apos;s a
+                  month of rent, bills and EMIs paid from savings, plus hours spent chasing instead of working.
+                </p>
+              </div>
+              <div>
+                <h3 className="text-xl font-bold">What freelancers do today</h3>
+                <p className="mt-2 leading-relaxed text-muted-foreground">
+                  Most make invoices by hand in Word, Excel or a template, guess the CGST/SGST/IGST split, and chase
+                  clients with awkward WhatsApp messages, or stay silent for fear of losing future work.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-10 rounded-xl border border-border p-5 sm:p-6">
+              <p className="text-[17px] font-semibold">PaidUp helps you get paid on time:</p>
+              <ul className="mt-3 space-y-2.5">
+                {[
+                  "Clear, GST-correct invoices",
+                  "A UPI QR code so clients can pay in seconds",
+                  "Polite reminders that track exactly who still owes you",
+                ].map((b) => (
+                  <li key={b} className="flex items-start gap-3">
+                    <span className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-soft text-primary">
+                      <Check className="size-4" aria-hidden="true" />
+                    </span>
+                    {b}
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         </section>
 
