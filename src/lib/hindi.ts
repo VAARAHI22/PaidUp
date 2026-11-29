@@ -118,3 +118,19 @@ export function hindiToNumbers(text: string): string {
   }
   return out.join("");
 }
+
+/**
+ * GST words as Hindi speech-to-text writes them:
+ * "जी एस टी" / "जी.एस.टी." -> "जीएसटी", and English words spelt in Hindi letters
+ * "विद जीएसटी" -> "with GST", "प्लस जीएसटी" -> "plus GST", "इंक्लूडिंग जीएसटी" -> "including GST".
+ */
+export function normalizeGstWords(text: string): string {
+  return text
+    .replace(/जी\s*\.?\s*एस\s*\.?\s*टी\.?/g, "जीएसटी")
+    .replace(/(?:विद|विथ|वीथ|वित)\s+जीएसटी/g, "with GST")
+    .replace(/(?:इंक्लूडिंग|इन्क्लूडिंग|इनक्लूडिंग|इंकलूडिंग)\s+जीएसटी/g, "including GST")
+    .replace(/(?:विदाउट|विदआउट)\s+जीएसटी/g, "without GST")
+    .replace(/(?:प्लस|प्लॅस)\s+जीएसटी/g, "plus GST")
+    .replace(/जीएसटी\s+(?:इंक्लूडेड|इन्क्लूडेड|इनक्लूडेड)/g, "GST included")
+    .replace(/(?:नो)\s+जीएसटी/g, "no GST");
+}
