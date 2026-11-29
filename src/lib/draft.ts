@@ -36,6 +36,13 @@ export function cleanDraft(raw: unknown, sourceText = ""): DraftedQuote | null {
   const mentionsGst = /gst|जीएसटी|\btax\b/i.test(sourceText);
   const rate = said.rate ?? (included ? (aiRate || 18) : mentionsGst ? aiRate : null) as GstRate | null;
   const inclGross = includedGstAmounts(sourceText);
+  // The same price said both "with GST" and "plus GST" (e.g. "20000 with GST ... 20000 plus GST"):
+  // match items to the prices in the order they were said.
+  const seq = priceGstSequence(sourceText);
+  const ambiguous = new Set(
+    seq.filter((p) => p.included && seq.some((q) => q.value === p.value && !q.included)).map((p) => p.value)
+  );
+  const seen = new Map<number, number>();
   const items: DraftedItem[] = Array.isArray(r.items)
     ? r.items
         .map((it) => {
@@ -62,8 +69,18 @@ export function cleanDraft(raw: unknown, sourceText = ""): DraftedQuote | null {
           // Read it from the user's words first ("20000 with GST"), then the AI's answer.
           const unit = description.match(/\d+\s*x\s*₹?\s*([\d,]+(?:\.\d+)?)/i);
           const unitPrice = unit ? Number(unit[1].replace(/,/g, "")) : 0;
-          const saidIncluded = inclGross.some((g) => Math.abs(g - amount) < 1 || (unitPrice > 0 && Math.abs(g - unitPrice) < 1));
-          const itemIncluded = saidIncluded
+          const key = Math.round(amount);
+          let inOrder: boolean | null = null;
+          if (ambiguous.has(key)) {
+            const n = seen.get(key) ?? 0;
+            seen.set(key, n + 1);
+            inOrder = seq.filter((p) => p.value === key)[n]?.included ?? null;
+          }
+          const saidIncluded =
+            inOrder === null && inclGross.some((g) => Math.abs(g - amount) < 1 || (unitPrice > 0 && Math.abs(g - unitPrice) < 1));
+          const itemIncluded = inOrder !== null
+            ? inOrder
+            : saidIncluded
             ? true
             : said.mixed
               ? false // mixed "with GST" / "plus GST": only amounts said "with GST" include it
@@ -380,6 +397,25 @@ export function includedGstAmounts(text: string): number[] {
     const v = moneyAmounts(`${m[1]}${m[2] ?? ""}`)[0];
     if (v) out.push(v);
   }
+  return out;
+}
+
+/** Every price in the order it was said, and whether the words right after it say it includes GST. */
+export function priceGstSequence(text: string): { value: number; included: boolean }[] {
+  const t = normHindi(text).replace(/(\d),(?=\d)/g, "$1");
+  const re = /(\d+(?:\.\d+)?)(\s*(?:k|thousand|hazaar|hazar|lakh|lac)\b)?/gi;
+  const matches = [...t.matchAll(re)];
+  const out: { value: number; included: boolean }[] = [];
+  matches.forEach((m, i) => {
+    const v = moneyAmounts(`${m[1]}${m[2] ?? ""}`)[0];
+    if (!v) return;
+    const end = (m.index ?? 0) + m[0].length;
+    const after = t.slice(end, i + 1 < matches.length ? matches[i + 1].index : undefined).slice(0, 60);
+    const incl =
+      /\b(?:with|including|incl\.?|inclusive of)\s+gst|\bgst\s+(?:included|inclusive|ke\s+saath|ke\s+sath|sahit|shamil|shaamil)|जीएसटी\s*(?:सहित|समेत|शामिल|के\s*साथ|मिलाकर|मिला\s*कर)/i.test(after) &&
+      !/plus|\+|extra|alag|अलग|ऊपर|अतिरिक्त|प्लस/i.test(after);
+    out.push({ value: Math.round(v), included: incl });
+  });
   return out;
 }
 
