@@ -7,6 +7,7 @@ Rules:
 - items: one entry per separate piece of work. description is short, clear, professional English (max 8 words), e.g. "Logo design", "Wedding photography (1 day)".
 - amount: the price in rupees as a plain number. Understand Indian amounts: "20 hazaar" or "20k" = 20000, "1.5 lakh" = 150000, "₹12,000" = 12000.
 - If each piece of work has its own price, make a separate item for each with its own amount. Never add separate prices together.
+- An opening line that only names the overall job or event, with no price of its own ("Event planning for Rajkumar's wedding."), is not an item. Each price belongs to exactly one item.
 - Only if a single total price is given for several pieces of work, use one item that covers all of that work.
 - Repeating work: multiply all the counts. "3 posts every week for 3 weeks, 2000 each" = 9 posts, amount 18000, description "Social media posts (9 x ₹2,000)". "2 reels a month for 6 months at 1500" = 12 reels, amount 18000.
 - Numbers may be written in words: "twenty five thousand" = 25000, "two thousand" = 2000.

@@ -180,6 +180,28 @@ export function draftProblems(raw: unknown, sourceText: string, docLang: "en" | 
   }
   // Every price mentioned (including "2000 per post") should belong to some item.
   if (moneyAmounts(sourceText, true).length > items.length) out.push("missing items (unit prices)");
+  // A price said once must not be used for two items (e.g. a heading like
+  // "Event planning for X's wedding" turned into an extra item with the next price).
+  {
+    const saidCount = new Map<number, number>();
+    for (const v of moneyAmounts(sourceText, true)) saidCount.set(Math.round(v), (saidCount.get(Math.round(v)) ?? 0) + 1);
+    const usedCount = new Map<number, number>();
+    for (const it of items) {
+      const amt = Math.round(Number(String(it.amount ?? "").replace(/[^0-9.]/g, "")));
+      if (amt > 0) usedCount.set(amt, (usedCount.get(amt) ?? 0) + 1);
+    }
+    // The exact same item twice (same description and price) is a repeat.
+    const seen = new Set<string>();
+    for (const it of items) {
+      const k = `${String(it.description ?? "").trim().toLowerCase()}|${Math.round(Number(String(it.amount ?? "").replace(/[^0-9.]/g, "")))}`;
+      if (seen.has(k)) out.push("same item listed twice");
+      seen.add(k);
+    }
+    for (const [amt, used] of usedCount) {
+      const saidTimes = saidCount.get(amt) ?? 0;
+      if (saidTimes > 0 && used > saidTimes) out.push(`price ${amt} used for ${used} items but said ${saidTimes} time(s)`);
+    }
+  }
   // Check "12 x ₹2,000"-style workings: the count must come from numbers that were said
   // (or their products, e.g. 3 a week x 3 weeks = 9), and the unit price must have been said.
   {
