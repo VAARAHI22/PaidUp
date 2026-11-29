@@ -24,3 +24,9 @@ Rules:
 Reply with only a JSON object, no other text, in exactly this shape:
 {"clientName": string, "items": [{"description": string, "amount": number, "gst": number or null, "gstIncluded": boolean or null}], "gstRate": number or null, "pricesIncludeGst": boolean}
 - pricesIncludeGst: true only if the price already includes GST ("including GST", "GST included", "inclusive", "GST ke saath", "GST mila ke", "जीएसटी सहित", "जीएसटी समेत"). False for "plus GST", "+ GST", "GST alag", "जीएसटी अलग".`;
+
+// Added when the customer wants the quote in Hindi.
+export const HINDI_OUTPUT = `IMPORTANT, the quote must be in Hindi:
+- clientName: write it in Hindi (Devanagari) script, even if it was said or typed in English letters, e.g. "Abhinay Reddy" -> "अभिनय रेड्डी", "Satish Reddy" -> "सतीश रेड्डी", "Anil Traders" -> "अनिल ट्रेडर्स". This overrides the English-letters rule above.
+- description: write each item in simple Hindi (Devanagari), e.g. "वेबसाइट डिज़ाइन", "सोशल मीडिया पोस्ट (12 x ₹2,000)". Keep quantities and prices in that "(N x ₹P)" form with digits.
+- All numbers, GST rules and the JSON shape stay exactly the same.`;

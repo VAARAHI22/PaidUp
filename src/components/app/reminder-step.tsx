@@ -36,7 +36,7 @@ export function ReminderStep({
 }) {
   const [today] = useState(() => isoDate(new Date()));
   const [tone, setTone] = useState<Tone>(() => suggestTone(today, invoice.due));
-  const [lang, setLang] = useState<ReminderLang>("en");
+  const [lang, setLang] = useState<ReminderLang>(invoice.lang === "hi" ? "hi" : "en");
   const [edited, setEdited] = useState<string | null>(null);
   const [phone, setPhone] = useState("");
   const [status, setStatus] = useState("");

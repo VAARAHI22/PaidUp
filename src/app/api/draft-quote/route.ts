@@ -3,7 +3,7 @@
 import { askClaude } from "@/lib/claude-backup";
 import { hindiToNumbers } from "@/lib/hindi";
 import { calculateTotals, type GstRate } from "@/lib/gst";
-import { SYSTEM_PROMPT } from "@/lib/draft-prompt";
+import { HINDI_OUTPUT, SYSTEM_PROMPT } from "@/lib/draft-prompt";
 import { addMissingAmounts, cleanDraft, dedupeRepeats, draftProblems, wordsToNumbers } from "@/lib/draft";
 
 const SARVAM_URL = "https://api.sarvam.ai/v1/chat/completions";
@@ -20,9 +20,11 @@ export async function POST(request: Request) {
 
   let text = "";
   let original = "";
+  let docLang: "en" | "hi" = "en";
   try {
-    const body = (await request.json()) as { text?: unknown };
+    const body = (await request.json()) as { text?: unknown; docLang?: unknown };
     text = typeof body.text === "string" ? body.text.trim() : "";
+    docLang = body.docLang === "hi" ? "hi" : "en";
   } catch {
     return fail(400, "Bad request.");
   }
@@ -45,6 +47,8 @@ export async function POST(request: Request) {
     }
   };
 
+  // The quote can be written in English or Hindi (the customer chooses).
+  const prompt = docLang === "hi" ? `${SYSTEM_PROMPT}\n${HINDI_OUTPUT}` : SYSTEM_PROMPT;
   const hasBackup = Boolean(process.env.ANTHROPIC_API_KEY?.trim());
   // Testing only (never on the live site): "?force=backup" skips Sarvam to check the backup works.
   const forceBackup =
@@ -61,13 +65,13 @@ export async function POST(request: Request) {
   const crossCheck = hasBackup && !forceBackup && devanagari / letters > 0.25;
   let claudeRun: Promise<{ draft: Draft; problems: string[] } | null> | null = null;
   const claudeAnswer = () => {
-    claudeRun ??= askClaude(text, Math.max(3_000, Math.min(12_000, deadline - Date.now()))).then((c) => {
+    claudeRun ??= askClaude(text, Math.max(3_000, Math.min(12_000, deadline - Date.now())), prompt).then((c) => {
       if (!("raw" in c)) {
         console.warn(`Claude backup failed: ${c.error}`);
         return null;
       }
       const draft = cleanDraft(c.raw, text);
-      return draft ? { draft, problems: draftProblems(c.raw, text) } : null;
+      return draft ? { draft, problems: draftProblems(c.raw, text, docLang) } : null;
     });
     return claudeRun;
   };
@@ -75,7 +79,7 @@ export async function POST(request: Request) {
   for (let attempt = 0; attempt < (forceBackup ? 0 : hasBackup ? 2 : 4); attempt++) {
     const timeLeft = sarvamEnd - Date.now();
     if (timeLeft < 3_000) break;
-    const out = await askSarvam(key, text, attempt, Math.min(12_000, timeLeft));
+    const out = await askSarvam(key, text, attempt, Math.min(12_000, timeLeft), prompt, docLang);
     if ("draft" in out) {
       if (out.problems.length === 0) {
         if (!crossCheck) return Response.json({ ...out.draft, engine: "sarvam" });
@@ -122,7 +126,14 @@ type AskResult =
   | { draft: NonNullable<ReturnType<typeof cleanDraft>>; problems: string[] }
   | { error: { status: number; message: string }; final: boolean };
 
-async function askSarvam(key: string, text: string, attempt: number, timeoutMs: number): Promise<AskResult> {
+async function askSarvam(
+  key: string,
+  text: string,
+  attempt: number,
+  timeoutMs: number,
+  prompt: string,
+  docLang: "en" | "hi"
+): Promise<AskResult> {
   let res: Response;
   try {
     res = await fetch(SARVAM_URL, {
@@ -135,7 +146,7 @@ async function askSarvam(key: string, text: string, attempt: number, timeoutMs: 
       body: JSON.stringify({
         model: "sarvam-105b",
         messages: [
-          { role: "system", content: SYSTEM_PROMPT },
+          { role: "system", content: prompt },
           { role: "user", content: text },
         ],
         temperature: attempt === 0 ? 0.2 : 0.4,
@@ -175,7 +186,7 @@ async function askSarvam(key: string, text: string, attempt: number, timeoutMs: 
       console.warn(`Sarvam returned no usable items (attempt ${attempt + 1})`);
       return { error: { status: 422, message: "The AI couldn't find any work or prices in that description." }, final: false };
     }
-    return { draft, problems: draftProblems(raw, text) };
+    return { draft, problems: draftProblems(raw, text, docLang) };
   } catch {
     console.warn(`Sarvam reply unreadable (attempt ${attempt + 1})`);
     return { error: { status: 502, message: "The AI reply couldn't be read. Please try again." }, final: false };

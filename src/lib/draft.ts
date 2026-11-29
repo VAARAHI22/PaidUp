@@ -136,7 +136,7 @@ export function moneyAmounts(text: string, includeUnitPrices = false): number[] 
  * Things in an AI draft that don't match what the user said, so we can ask again:
  * prices missing although the text states them, or numbers in a description that were never said.
  */
-export function draftProblems(raw: unknown, sourceText: string): string[] {
+export function draftProblems(raw: unknown, sourceText: string, docLang: "en" | "hi" = "en"): string[] {
   const out: string[] = [];
   const r = (raw ?? {}) as { items?: { description?: unknown; amount?: unknown }[] };
   const items = Array.isArray(r.items) ? r.items : [];
@@ -147,7 +147,8 @@ export function draftProblems(raw: unknown, sourceText: string): string[] {
   if (zero > 0 && amounts.length > 0) out.push("missing prices");
   // The client's name should be in English letters for the invoice.
   const client = (raw as { clientName?: unknown })?.clientName;
-  if (typeof client === "string" && /[\u0900-\u097F]/.test(client)) out.push("client name not in English letters");
+  if (docLang === "en" && typeof client === "string" && /[\u0900-\u097F]/.test(client)) out.push("client name not in English letters");
+  if (docLang === "hi" && typeof client === "string" && client.trim() && !/[\u0900-\u097F]/.test(client)) out.push("client name not in Hindi script");
   // More prices said than items returned (and no "3 x ₹2,000" style items that combine prices).
   const combined = items.some((it) => typeof it.description === "string" && /\d+\s*x\s*₹?\s*\d/i.test(it.description));
   if (!combined && amounts.length > items.length) out.push("missing items");

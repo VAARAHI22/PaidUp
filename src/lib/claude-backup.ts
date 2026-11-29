@@ -17,7 +17,11 @@ const QuoteDraftSchema = z.object({
 
 let client: Anthropic | null = null;
 
-export async function askClaude(text: string, timeoutMs: number): Promise<{ raw: unknown } | { error: string }> {
+export async function askClaude(
+  text: string,
+  timeoutMs: number,
+  system: string = SYSTEM_PROMPT
+): Promise<{ raw: unknown } | { error: string }> {
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey) return { error: "no ANTHROPIC_API_KEY set" };
   client ??= new Anthropic({ apiKey, maxRetries: 0 });
@@ -27,7 +31,7 @@ export async function askClaude(text: string, timeoutMs: number): Promise<{ raw:
       {
         model: "claude-haiku-5-5", // fast and low-cost; a quote is a short, simple task
         max_tokens: 4000,
-        system: SYSTEM_PROMPT,
+        system,
         messages: [{ role: "user", content: text }],
         output_config: { effort: "low", format: zodOutputFormat(QuoteDraftSchema) },
       },

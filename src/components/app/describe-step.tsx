@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { MAX_SECONDS, useRecorder, type SpeechLang } from "@/hooks/use-recorder";
+import type { DocLang } from "@/lib/doc-labels";
 import { cn } from "@/lib/utils";
 import { BottomBar } from "./app-shell";
 
@@ -19,6 +20,8 @@ export function DescribeStep({
   setText,
   lang,
   setLang,
+  docLang,
+  setDocLang,
   drafting,
   onNext,
 }: {
@@ -26,6 +29,8 @@ export function DescribeStep({
   setText: (fn: (prev: string) => string) => void;
   lang: SpeechLang;
   setLang: (l: SpeechLang) => void;
+  docLang: DocLang;
+  setDocLang: (l: DocLang) => void;
   drafting: boolean;
   onNext: () => void;
 }) {
@@ -57,7 +62,10 @@ export function DescribeStep({
               type="button"
               aria-pressed={lang === code}
               disabled={busy}
-              onClick={() => setLang(code)}
+              onClick={() => {
+                setLang(code);
+                setDocLang(code === "hi-IN" ? "hi" : "en"); // the quote follows the speaking language
+              }}
               className={cn(
                 "h-11 rounded-full border px-5 font-medium transition-colors disabled:opacity-60",
                 lang === code
@@ -111,6 +119,34 @@ export function DescribeStep({
               {error}
             </p>
           )}
+        </div>
+
+        <div className="mt-6 rounded-xl border border-border bg-card p-4">
+          <p className="text-[15px] font-medium">Quote &amp; invoice language</p>
+          <p className="mt-0.5 text-[14px] text-muted-foreground">The language your client will see.</p>
+          <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label="Quote and invoice language">
+            {(
+              [
+                ["en", "English"],
+                ["hi", "हिन्दी"],
+              ] as const
+            ).map(([code, label]) => (
+              <button
+                key={code}
+                type="button"
+                aria-pressed={docLang === code}
+                onClick={() => setDocLang(code)}
+                className={cn(
+                  "h-11 rounded-lg border font-medium transition-colors",
+                  docLang === code
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-card hover:bg-brand-soft"
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="mt-6">

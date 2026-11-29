@@ -31,8 +31,8 @@ export async function POST(request: Request) {
   const body = new FormData();
   body.append("file", audio, audio.name || "recording.webm");
   body.append("model", "saaras:v4");
-  // Hindi: keep English words (GST, logo, design) in English and Hindi in Devanagari.
-  body.append("mode", lang === "hi-IN" ? "codemix" : "transcribe");
+  // Hindi option: everything in Devanagari (names included), so the text is consistent.
+  body.append("mode", "transcribe");
   body.append("language_code", lang);
   body.append(
     "keyterms",

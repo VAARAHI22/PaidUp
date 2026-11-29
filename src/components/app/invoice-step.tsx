@@ -9,6 +9,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { calculateTotals, formatINR, formatRoundOff, toPaise, type GstRate, type LineItem, gstNote } from "@/lib/gst";
 import { emptyParty, partyProblems, problemMessage, stateName, type Party } from "@/lib/india";
 import type { PaymentDetails } from "@/lib/payment";
+import type { DocLang } from "@/lib/doc-labels";
 import { KEYS, addDays, daysBetweenIso, load, save } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 import { BottomBar } from "./app-shell";
@@ -17,6 +18,7 @@ import { PaymentSection } from "./payment-section";
 
 export type InvoiceDraft = {
   id: string; // stays the same while editing, used to save it
+  lang?: DocLang; // language of the invoice document (English or Hindi)
   title: string;
   subtitle: string;
   showSubtitle: boolean;
@@ -121,6 +123,45 @@ export function InvoiceStep({
               Add subtitle
             </Button>
           )}
+        </div>
+
+        {/* Invoice language (what the client sees) */}
+        <div className="mx-auto mt-5 max-w-sm">
+          <p className="text-center text-[14px] text-muted-foreground">Invoice language</p>
+          <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="Invoice language">
+            {(
+              [
+                ["en", "English"],
+                ["hi", "हिन्दी"],
+              ] as const
+            ).map(([code, label]) => (
+              <button
+                key={code}
+                type="button"
+                aria-pressed={(invoice.lang ?? "en") === code}
+                onClick={() =>
+                  update({
+                    lang: code,
+                    // Swap the title too, unless the user typed their own.
+                    title:
+                      invoice.title === "Invoice" || invoice.title === "इनवॉइस"
+                        ? code === "hi"
+                          ? "इनवॉइस"
+                          : "Invoice"
+                        : invoice.title,
+                  })
+                }
+                className={cn(
+                  "h-11 rounded-lg border font-medium transition-colors",
+                  (invoice.lang ?? "en") === code
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-card hover:bg-brand-soft"
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Invoice details */}

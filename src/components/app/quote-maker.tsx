@@ -5,6 +5,7 @@ import { CheckCircle2, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { SpeechLang } from "@/hooks/use-recorder";
 import type { DraftedQuote } from "@/lib/draft";
+import type { DocLang } from "@/lib/doc-labels";
 import { calculateTotals } from "@/lib/gst";
 import { upsertInvoice } from "@/lib/invoices";
 import { emptyParty, type Party } from "@/lib/india";
@@ -34,6 +35,7 @@ export function QuoteMaker({ header, onGoPayments }: { header: React.ReactNode; 
   const [step, setStep] = useState<Step>("describe");
   const [text, setText] = useState("");
   const [lang, setLang] = useState<SpeechLang>("en-IN");
+  const [docLang, setDocLang] = useState<DocLang>("en"); // language of the quote/invoice
   const [draft, setDraft] = useState<QuoteDraft>(emptyDraft);
   const [quote, setQuote] = useState({ no: "", date: "" });
   const [invoice, setInvoice] = useState<InvoiceDraft | null>(null);
@@ -49,8 +51,9 @@ export function QuoteMaker({ header, onGoPayments }: { header: React.ReactNode; 
 
   async function toReview() {
     const job = text.trim();
-    // Same description as last time: keep the user's edits.
-    if (job === draftedFrom) {
+    const draftKey = `${docLang}|${job}`;
+    // Same description (and language) as last time: keep the user's edits.
+    if (draftKey === draftedFrom) {
       go("review");
       return;
     }
@@ -62,7 +65,7 @@ export function QuoteMaker({ header, onGoPayments }: { header: React.ReactNode; 
       const res = await fetch("/api/draft-quote", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: job }),
+        body: JSON.stringify({ text: job, docLang }),
       });
       const data = (await res.json()) as DraftedQuote & {
         error?: string;
@@ -106,7 +109,7 @@ export function QuoteMaker({ header, onGoPayments }: { header: React.ReactNode; 
         message: `${e instanceof Error ? e.message : "The AI couldn't draft this."} You can fill in the details yourself below.`,
       });
     } finally {
-      setDraftedFrom(job);
+      setDraftedFrom(draftKey);
       setDrafting(false);
     }
     go("review");
@@ -115,7 +118,11 @@ export function QuoteMaker({ header, onGoPayments }: { header: React.ReactNode; 
   function toPreview() {
     setQuote({
       no: quote.no || makeQuoteNo(),
-      date: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }),
+      date: new Date().toLocaleDateString(docLang === "hi" ? "hi-IN" : "en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      }),
     });
     go(returnTo === "invoice" ? "invoice" : "preview");
     setReturnTo("preview");
@@ -126,7 +133,8 @@ export function QuoteMaker({ header, onGoPayments }: { header: React.ReactNode; 
       const today = isoDate(new Date());
       setInvoice({
         id: `inv-${Date.now()}`,
-        title: "Invoice",
+        lang: docLang,
+        title: docLang === "hi" ? "इनवॉइस" : "Invoice",
         subtitle: "",
         showSubtitle: false,
         number: invoiceNo(load<number>(KEYS.invoiceSeq, 0) + 1),
@@ -179,6 +187,8 @@ export function QuoteMaker({ header, onGoPayments }: { header: React.ReactNode; 
             setText={setText}
             lang={lang}
             setLang={setLang}
+            docLang={docLang}
+            setDocLang={setDocLang}
             drafting={drafting}
             onNext={toReview}
           />
@@ -193,7 +203,14 @@ export function QuoteMaker({ header, onGoPayments }: { header: React.ReactNode; 
       {step === "preview" && (
         <>
           <AppHeader title="Your quote" onBack={() => go("review")} />
-          <PreviewStep draft={draft} quoteNo={quote.no} date={quote.date} onInvoice={toInvoice} onNew={startOver} />
+          <PreviewStep
+            draft={draft}
+            quoteNo={quote.no}
+            date={quote.date}
+            lang={docLang}
+            onInvoice={toInvoice}
+            onNew={startOver}
+          />
         </>
       )}
       {step === "invoice" && invoice && (
