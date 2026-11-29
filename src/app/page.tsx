@@ -152,6 +152,46 @@ export default function Home() {
           </ul>
         </section>
 
+        {/* The problem, in numbers (sourced) */}
+        <section aria-labelledby="problem-title" className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 sm:pb-24">
+          <div className="rounded-2xl border border-border bg-card p-6 sm:p-10">
+            <h2 id="problem-title" className="max-w-2xl text-3xl font-bold sm:text-4xl">
+              Getting paid shouldn&apos;t be the hardest part of the job.
+            </h2>
+            <p className="mt-3 max-w-xl text-muted-foreground">Late payments are the norm in India, not the exception.</p>
+            <dl className="mt-8 grid gap-4 sm:grid-cols-2">
+              <div className="rounded-xl bg-brand-soft p-5 sm:p-6">
+                <dt className="font-heading text-5xl font-bold text-primary">63%</dt>
+                <dd className="mt-2 text-[17px] leading-snug">
+                  of credit-based B2B sales in India are hit by overdue invoices.
+                </dd>
+              </div>
+              <div className="rounded-xl bg-brand-soft p-5 sm:p-6">
+                <dt className="font-heading text-5xl font-bold text-primary">7%</dt>
+                <dd className="mt-2 text-[17px] leading-snug">
+                  of B2B invoices in India end up as bad debts that are never paid.
+                </dd>
+              </div>
+            </dl>
+            <p className="mt-4 text-[14px] text-muted-foreground">
+              Source:{" "}
+              <a
+                href="https://group.atradius.com/knowledge-and-research/reports/b2b-payment-practices-trends-india-2025"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-2 hover:text-foreground"
+              >
+                Atradius Payment Practices Barometer, India 2025
+              </a>{" "}
+              (published July 2025).
+            </p>
+            <p className="mt-6 max-w-2xl text-[17px] font-medium">
+              PaidUp helps you get paid on time: clear GST invoices, a UPI QR code to pay in seconds, and polite
+              reminders that track exactly who still owes you.
+            </p>
+          </div>
+        </section>
+
         {/* Feature tabs */}
         <section id="features" className="mx-auto max-w-6xl scroll-mt-20 px-4 pb-16 sm:px-6 sm:pb-24">
           <h2 className="text-3xl font-bold sm:text-4xl">Everything you need to get paid</h2>
