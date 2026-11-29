@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { calculateTotals, formatINR, formatRoundOff, toPaise, type GstRate, type LineItem } from "@/lib/gst";
+import { calculateTotals, formatINR, formatRoundOff, toPaise, type GstRate, type LineItem, gstNote } from "@/lib/gst";
 import { emptyParty, partyProblems, problemMessage, stateName, type Party } from "@/lib/india";
 import type { PaymentDetails } from "@/lib/payment";
 import { KEYS, addDays, daysBetweenIso, load, save } from "@/lib/storage";
@@ -321,7 +321,12 @@ export function InvoiceStep({
               .filter((i) => toPaise(i.amount) > 0)
               .map((i) => (
                 <li key={i.id} className="flex justify-between gap-4 py-2.5">
-                  <span>{i.description || "Item"}</span>
+                  <span>
+                    {i.description || "Item"}
+                    {gstNote(i, rate) && (
+                    <span className="ml-1.5 text-[13px] text-muted-foreground">({gstNote(i, rate)})</span>
+                  )}
+                  </span>
                   <span className="shrink-0">{formatINR(toPaise(i.amount))}</span>
                 </li>
               ))}

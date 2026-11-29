@@ -1,7 +1,7 @@
 // The shape of an AI-drafted quote, shared by the server route and the app.
 import { GST_RATES, type GstRate } from "./gst";
 
-export type DraftedItem = { description: string; amount: number }; // amount in rupees, before GST
+export type DraftedItem = { description: string; amount: number; gst?: GstRate | null }; // amount in rupees, before GST; gst = this item's own rate
 export type DraftedQuote = {
   clientName: string;
   items: DraftedItem[];
@@ -25,8 +25,11 @@ export function cleanDraft(raw: unknown, sourceText = ""): DraftedQuote | null {
             typeof o.amount === "string" ? Number(o.amount.replace(/[^0-9.]/g, "")) : (o.amount as number);
           let amount = typeof rawAmount === "number" && Number.isFinite(rawAmount) && rawAmount > 0 ? rawAmount : 0;
           // If the price was said to include GST, work back to the price before GST.
-          if (included && rate && amount) amount = amount / (1 + rate / 100);
-          return { description, amount: Math.round(amount * 100) / 100 };
+          const itemGst =
+            typeof o.gst === "number" && (GST_RATES as readonly number[]).includes(o.gst) ? (o.gst as GstRate) : null;
+          const r = itemGst ?? rate;
+          if (included && r && amount) amount = amount / (1 + r / 100);
+          return { description, amount: Math.round(amount * 100) / 100, gst: itemGst };
         })
         .filter((it) => it.description || it.amount)
         .slice(0, 20)
@@ -56,7 +59,7 @@ export function cleanDraft(raw: unknown, sourceText = ""): DraftedQuote | null {
  * Read GST wording straight from what the user said, so GST is always right
  * even if the AI wobbles. Returns what was clearly said, or nulls.
  */
-export function detectGst(text: string): { rate: GstRate | null; included: boolean | null } {
+export function detectGst(text: string): { rate: GstRate | null; included: boolean | null; mixed?: boolean } {
   const t = text.toLowerCase();
   const no = /(no|without|bina|बिना)\s*(gst|जीएसटी)|(gst|जीएसटी)\s*(nahi|nahin|नहीं)/.test(t);
   const included = /(including|incl\.?|inclusive( of)?)\s*gst|gst\s*(included|inclusive|ke saath|ke sath|mila ke|milake|sahit|samet)|जीएसटी\s*(सहित|समेत|के साथ|मिलाकर)/.test(t);
@@ -64,6 +67,8 @@ export function detectGst(text: string): { rate: GstRate | null; included: boole
   const pct = t.match(/(\d{1,2})\s*%\s*(gst|जीएसटी)|(gst|जीएसटी)\s*@?\s*(\d{1,2})\s*%/);
   const stated = pct ? Number(pct[1] ?? pct[4]) : null;
   const rate = stated !== null && (GST_RATES as readonly number[]).includes(stated) ? (stated as GstRate) : null;
+  // Mixed ("website plus GST, posts without GST"): GST differs per item, so the AI decides per item.
+  if (no && (plus || included)) return { rate: rate ?? 18, included: null, mixed: true };
   if (no) return { rate: 0, included: false };
   if (included) return { rate: rate ?? 18, included: true };
   if (plus) return { rate: rate ?? 18, included: false };
@@ -112,7 +117,11 @@ export function draftProblems(raw: unknown, sourceText: string): string[] {
   const includesGst = (raw as { pricesIncludeGst?: unknown })?.pricesIncludeGst === true;
   if (!includesGst) {
     // Allowed: amounts said, plus counts x prices ("8 classes, 500 per class" = 4000).
-    const nums = [...saidNumbers, ...amounts];
+    const implied = [
+      ...(/month|mahine|महीन/i.test(sourceText) ? [4, 12] : []),
+      ...(/year|saal|साल/i.test(sourceText) ? [12, 52] : []),
+    ];
+    const nums = [...saidNumbers, ...amounts, ...implied];
     const stated = new Set(amounts.map((v) => Math.round(v)));
     for (const a of nums) for (const b of nums) {
       stated.add(Math.round(a * b));

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { FileText, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LogoMark } from "@/components/site/logo";
-import { calculateTotals, formatINR, formatRoundOff, toPaise } from "@/lib/gst";
+import { calculateTotals, formatINR, formatRoundOff, toPaise, gstNote } from "@/lib/gst";
 import { BottomBar } from "./app-shell";
 import type { QuoteDraft } from "./review-step";
 
@@ -31,7 +31,7 @@ export function PreviewStep({
       `Quote ${quoteNo} for ${client}`,
       date,
       "",
-      ...items.map((i) => `${i.description || "Item"}: ${formatINR(toPaise(i.amount))}`),
+      ...items.map((i) => `${i.description || "Item"}${gstNote(i, draft.rate) ? ` (${gstNote(i, draft.rate)})` : ""}: ${formatINR(toPaise(i.amount))}`),
       ...totals.taxes.map((t) => `${t.label}: ${formatINR(t.paise)}`),
       ...(totals.roundOff ? [`Round off: ${formatRoundOff(totals.roundOff)}`] : []),
       `Total: ${formatINR(totals.total)}`,
@@ -75,7 +75,12 @@ export function PreviewStep({
           <ul className="divide-y divide-border border-y border-border">
             {items.map((i) => (
               <li key={i.id} className="flex justify-between gap-4 py-3">
-                <span>{i.description || "Item"}</span>
+                <span>
+                  {i.description || "Item"}
+                  {gstNote(i, draft.rate) && (
+                    <span className="ml-1.5 text-[13px] text-muted-foreground">({gstNote(i, draft.rate)})</span>
+                  )}
+                </span>
                 <span className="shrink-0 font-medium">{formatINR(toPaise(i.amount))}</span>
               </li>
             ))}

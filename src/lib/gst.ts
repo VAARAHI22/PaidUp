@@ -5,7 +5,23 @@
 export const GST_RATES = [0, 5, 18, 40] as const;
 export type GstRate = (typeof GST_RATES)[number];
 
-export type LineItem = { id: string; description: string; amount: string };
+export type LineItem = {
+  id: string;
+  description: string;
+  amount: string;
+  rate?: GstRate | null; // this item's own GST rate; missing/null = use the quote's rate
+};
+
+/** Short note for an item whose GST differs from the quote ("No GST", "5% GST"), else "". */
+export function gstNote(item: LineItem, quoteRate: GstRate): string {
+  if (item.rate === undefined || item.rate === null || item.rate === quoteRate) return "";
+  return item.rate === 0 ? "No GST" : `${item.rate}% GST`;
+}
+
+/** The GST rate that applies to one item. */
+export function itemRate(item: LineItem, quoteRate: GstRate): GstRate {
+  return item.rate ?? quoteRate;
+}
 
 export type TaxLine = { label: string; paise: number };
 
@@ -28,14 +44,27 @@ export function toPaise(amount: string): number {
  */
 export function calculateTotals(items: LineItem[], rate: GstRate, sameState: boolean): QuoteTotals {
   const subtotal = items.reduce((sum, i) => sum + toPaise(i.amount), 0);
+
+  // Group the taxable value by GST rate (items can have their own rate).
+  const byRate = new Map<GstRate, number>();
+  for (const it of items) {
+    const r = itemRate(it, rate);
+    byRate.set(r, (byRate.get(r) ?? 0) + toPaise(it.amount));
+  }
+  const taxedRates = [...byRate.keys()].filter((r) => r > 0).sort((a, b) => a - b);
+  // Only say "on ₹X" when rates differ, e.g. some items have no GST.
+  const mixed = byRate.size > 1;
+
   const taxes: TaxLine[] = [];
-  if (rate > 0) {
+  for (const r of taxedRates) {
+    const base = byRate.get(r) ?? 0;
+    const on = mixed ? ` on ${formatINR(base)}` : "";
     if (sameState) {
-      const half = Math.round((subtotal * rate) / 200);
-      taxes.push({ label: `CGST ${rate / 2}%`, paise: half });
-      taxes.push({ label: `SGST ${rate / 2}%`, paise: half });
+      const half = Math.round((base * r) / 200);
+      taxes.push({ label: `CGST ${r / 2}%${on}`, paise: half });
+      taxes.push({ label: `SGST ${r / 2}%${on}`, paise: half });
     } else {
-      taxes.push({ label: `IGST ${rate}%`, paise: Math.round((subtotal * rate) / 100) });
+      taxes.push({ label: `IGST ${r}%${on}`, paise: Math.round((base * r) / 100) });
     }
   }
   // Indian invoices round the final amount to the nearest rupee and show the difference.

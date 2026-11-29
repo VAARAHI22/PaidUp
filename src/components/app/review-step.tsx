@@ -4,6 +4,7 @@ import { Plus, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { GST_RATES, calculateTotals, formatINR, formatRoundOff, type GstRate, type LineItem } from "@/lib/gst";
 import { cn } from "@/lib/utils";
 import { BottomBar } from "./app-shell";
@@ -137,6 +138,21 @@ export function ReviewStep({
                   placeholder="Price before GST"
                 />
               </div>
+              <NativeSelect
+                aria-label={`Item ${idx + 1} GST`}
+                value={item.rate === undefined || item.rate === null ? "" : String(item.rate)}
+                onChange={(e) =>
+                  updateItem(item.id, { rate: e.target.value === "" ? null : (Number(e.target.value) as GstRate) })
+                }
+              >
+                <option value="">GST: same as quote ({draft.rate === 0 ? "No GST" : `${draft.rate}%`})</option>
+                <option value="0">GST: No GST for this item</option>
+                {GST_RATES.filter((r) => r > 0).map((r) => (
+                  <option key={r} value={r}>
+                    GST: {r}% for this item
+                  </option>
+                ))}
+              </NativeSelect>
             </div>
           ))}
           <Button variant="outline" className="w-full" onClick={() => update({ items: [...draft.items, newItem()] })}>
@@ -146,7 +162,7 @@ export function ReviewStep({
         </section>
 
         <section className="space-y-3">
-          <h2 className="text-lg font-semibold">GST rate</h2>
+          <h2 className="text-lg font-semibold">GST rate for the quote</h2>
           <div className="grid grid-cols-4 gap-2" role="group" aria-label="GST rate">
             {GST_RATES.map((r) => (
               <button
@@ -165,7 +181,9 @@ export function ReviewStep({
               </button>
             ))}
           </div>
-          <p className="text-[14px] text-muted-foreground">Most freelance services are charged at 18%.</p>
+          <p className="text-[14px] text-muted-foreground">
+            Most freelance services are charged at 18%. You can change GST for a single item above.
+          </p>
         </section>
 
         <section className="rounded-xl border border-border bg-card p-4">

@@ -70,7 +70,11 @@ export function QuoteMaker({ header, onGoPayments }: { header: React.ReactNode; 
         ...draft,
         clientName: data.clientName || draft.clientName,
         rate: data.gstRate ?? draft.rate,
-        items: data.items.map((i) => ({ ...newItem(i.description), amount: i.amount ? String(i.amount) : "" })),
+        items: data.items.map((i) => ({
+          ...newItem(i.description),
+          amount: i.amount ? String(i.amount) : "",
+          rate: i.gst ?? null, // this item's own GST, if it differs from the quote
+        })),
       });
       const missingPrice = data.items.some((i) => !i.amount);
       const by = data.engine === "claude" ? "our backup AI (Sarvam was busy)" : "Sarvam AI";

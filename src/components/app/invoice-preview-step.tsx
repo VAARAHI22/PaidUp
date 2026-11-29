@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Download, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { calculateTotals, formatINR, formatRoundOff, toPaise, type GstRate, type LineItem } from "@/lib/gst";
+import { calculateTotals, formatINR, formatRoundOff, toPaise, type GstRate, type LineItem, gstNote } from "@/lib/gst";
 import { stateName, type Party } from "@/lib/india";
 import { upiPayLink } from "@/lib/payment";
 import { displayDate } from "@/lib/storage";
@@ -41,7 +41,7 @@ export function InvoicePreviewStep({
       `To: ${to.name}`,
       `Date: ${displayDate(invoice.date)}${invoice.due ? `, due ${displayDate(invoice.due)}` : ""}`,
       "",
-      ...lines.map((i) => `${i.description || "Item"}: ${formatINR(toPaise(i.amount))}`),
+      ...lines.map((i) => `${i.description || "Item"}${gstNote(i, rate) ? ` (${gstNote(i, rate)})` : ""}: ${formatINR(toPaise(i.amount))}`),
       ...totals.taxes.map((t) => `${t.label}: ${formatINR(t.paise)}`),
       ...(totals.roundOff ? [`Round off: ${formatRoundOff(totals.roundOff)}`] : []),
       `Total: ${formatINR(totals.total)}`,
@@ -104,7 +104,12 @@ export function InvoicePreviewStep({
               {lines.map((i, n) => (
                 <tr key={i.id}>
                   <td className="w-8 py-3 align-top text-muted-foreground">{n + 1}</td>
-                  <td className="py-3 pr-4">{i.description || "Item"}</td>
+                  <td className="py-3 pr-4">
+                    {i.description || "Item"}
+                    {gstNote(i, rate) && (
+                    <span className="ml-1.5 text-[13px] text-muted-foreground">({gstNote(i, rate)})</span>
+                  )}
+                  </td>
                   <td className="py-3 text-right whitespace-nowrap">{formatINR(toPaise(i.amount))}</td>
                 </tr>
               ))}
