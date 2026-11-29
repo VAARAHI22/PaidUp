@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { Download, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { calculateTotals, formatINR, formatRoundOff, toPaise, type GstRate, type LineItem, gstNote } from "@/lib/gst";
+import { calculateTotals, formatINR, formatRoundOff, toPaise, type GstRate, type LineItem, gstNote, itemRate } from "@/lib/gst";
 import { stateName, type Party } from "@/lib/india";
 import { upiPayLink } from "@/lib/payment";
-import { docDate, docLabels, gstNoteIn, taxLabel, type DocLang } from "@/lib/doc-labels";
+import { docDate, docLabels, gstNoteIn, inclGstNote, taxLabel, type DocLang } from "@/lib/doc-labels";
 import { BottomBar } from "./app-shell";
 import { invoiceTax, type InvoiceDraft } from "./invoice-step";
 import { UpiQr } from "./upi-qr";
@@ -34,6 +34,7 @@ export function InvoicePreviewStep({
   const d = (iso: string) => docDate(iso, lang);
   const note = (i: LineItem) => gstNoteIn(gstNote(i, rate), lang);
   const itemName = (s: string) => s || L.item;
+  const incl = (i: LineItem) => inclGstNote(i, itemRate(i, tax.rate), lang, formatINR, toPaise);
   const { bank, upi } = invoice.payment;
   const due = Math.max(0, totals.total - paidPaise);
   const upiLink = upi
@@ -48,7 +49,7 @@ export function InvoicePreviewStep({
       `${L.to}: ${to.name}`,
       `${L.date}: ${d(invoice.date)}${invoice.due ? `, ${L.due} ${d(invoice.due)}` : ""}`,
       "",
-      ...lines.map((i) => `${itemName(i.description)}${note(i) ? ` (${note(i)})` : ""}: ${formatINR(toPaise(i.amount))}`),
+      ...lines.map((i) => `${itemName(i.description)}${note(i) ? ` (${note(i)})` : ""}: ${formatINR(toPaise(i.amount))}${incl(i) ? ` (${incl(i)})` : ""}`),
       `${L.totalBefore}: ${formatINR(totals.subtotal)}`,
       ...totals.taxes.map((t) => `${taxLabel(t.label, lang)}: ${formatINR(t.paise)}`),
       ...(totals.roundOff ? [`${L.roundOff}: ${formatRoundOff(totals.roundOff)}`] : []),
@@ -115,6 +116,7 @@ export function InvoicePreviewStep({
                   <td className="py-3 pr-4">
                     {itemName(i.description)}
                     {note(i) && <span className="ml-1.5 text-[13px] text-muted-foreground">({note(i)})</span>}
+                    {incl(i) && <span className="mt-0.5 block text-[13px] text-muted-foreground">{incl(i)}</span>}
                   </td>
                   <td className="py-3 text-right whitespace-nowrap">{formatINR(toPaise(i.amount))}</td>
                 </tr>

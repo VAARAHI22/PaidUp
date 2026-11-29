@@ -4,10 +4,10 @@ import { useState } from "react";
 import { FileText, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LogoMark } from "@/components/site/logo";
-import { calculateTotals, formatINR, formatRoundOff, toPaise, gstNote } from "@/lib/gst";
+import { calculateTotals, formatINR, formatRoundOff, toPaise, gstNote, itemRate } from "@/lib/gst";
 import { BottomBar } from "./app-shell";
 import type { QuoteDraft } from "./review-step";
-import { docLabels, gstNoteIn, taxLabel, type DocLang } from "@/lib/doc-labels";
+import { docLabels, gstNoteIn, inclGstNote, taxLabel, type DocLang } from "@/lib/doc-labels";
 
 export function PreviewStep({
   draft,
@@ -31,13 +31,14 @@ export function PreviewStep({
   const note = (i: QuoteDraft["items"][number]) => gstNoteIn(gstNote(i, draft.rate), lang);
   const client = draft.clientName.trim() || (lang === "hi" ? "ग्राहक" : "Client");
   const itemName = (d: string) => d || L.item;
+  const incl = (i: QuoteDraft["items"][number]) => inclGstNote(i, itemRate(i, draft.rate), lang, formatINR, toPaise);
 
   async function share() {
     const lines = [
       lang === "hi" ? `${client} ${L.for} ${L.quote} ${quoteNo}` : `Quote ${quoteNo} for ${client}`,
       date,
       "",
-      ...items.map((i) => `${itemName(i.description)}${note(i) ? ` (${note(i)})` : ""}: ${formatINR(toPaise(i.amount))}`),
+      ...items.map((i) => `${itemName(i.description)}${note(i) ? ` (${note(i)})` : ""}: ${formatINR(toPaise(i.amount))}${incl(i) ? ` (${incl(i)})` : ""}`),
       `${L.totalBefore}: ${formatINR(totals.subtotal)}`,
       ...totals.taxes.map((t) => `${taxLabel(t.label, lang)}: ${formatINR(t.paise)}`),
       ...(totals.roundOff ? [`${L.roundOff}: ${formatRoundOff(totals.roundOff)}`] : []),
@@ -85,6 +86,7 @@ export function PreviewStep({
                 <span>
                   {itemName(i.description)}
                   {note(i) && <span className="ml-1.5 text-[13px] text-muted-foreground">({note(i)})</span>}
+                  {incl(i) && <span className="mt-0.5 block text-[13px] text-muted-foreground">{incl(i)}</span>}
                 </span>
                 <span className="shrink-0 font-medium">{formatINR(toPaise(i.amount))}</span>
               </li>

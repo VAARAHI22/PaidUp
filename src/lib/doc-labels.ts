@@ -106,3 +106,20 @@ export function docDate(iso: string, lang: DocLang | undefined): string {
     year: "numeric",
   });
 }
+
+/**
+ * For an item the user priced "with GST": the price including GST, e.g. "Price incl. GST: ₹24,000".
+ * Worked out from the amount before GST and the item's rate, so it stays right if either is edited.
+ */
+export function inclGstNote(
+  item: { amount: string; gross?: number },
+  rate: number,
+  lang: DocLang | undefined,
+  formatINR: (paise: number) => string,
+  toPaise: (s: string) => number
+): string {
+  if (!item.gross || rate <= 0) return "";
+  const paise = Math.round((toPaise(item.amount) * (100 + rate)) / 100);
+  if (paise <= 0) return "";
+  return lang === "hi" ? `GST सहित कीमत: ${formatINR(paise)}` : `Price incl. GST: ${formatINR(paise)}`;
+}
