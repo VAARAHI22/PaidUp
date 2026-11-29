@@ -4,6 +4,9 @@
 
 Describe a job by voice or text, in English or Hindi. PaidUp drafts a GST-correct quote, turns it into an invoice with a UPI QR code, and sends polite payment reminders on WhatsApp.
 
+- **Live app:** https://paidup-chi.vercel.app
+- **Demo video (5 min):** https://www.loom.com/share/99f23a0322df41e7a97df46cc1285257
+
 ## What it does
 
 - **Voice or text, English or Hindi.** Say "Website for Priya Sharma, ₹30,000 plus GST" or "प्रिया के लिए वेबसाइट बीस हज़ार रुपये" and get a draft quote.
