@@ -18,10 +18,22 @@ const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
 });
 
+const description =
+  "AI invoice and quote maker for Indian freelancers. GST-correct quotes, UPI QR invoices and polite payment reminders.";
+
 export const metadata: Metadata = {
   title: "PaidUp: From voice note to getting paid",
-  description:
-    "AI invoice and quote maker for Indian freelancers. GST-correct quotes, UPI QR invoices and polite payment reminders.",
+  description,
+  applicationName: "PaidUp",
+  appleWebApp: { capable: true, title: "PaidUp", statusBarStyle: "default" },
+  openGraph: {
+    title: "PaidUp: From voice note to getting paid",
+    description,
+    siteName: "PaidUp",
+    locale: "en_IN",
+    type: "website",
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {

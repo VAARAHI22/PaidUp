@@ -1,36 +1,35 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PaidUp
 
-## Getting Started
+**From voice note to getting paid.** An AI quote and invoice maker for Indian freelancers.
 
-First, run the development server:
+Describe a job by voice or text, in English or Hindi. PaidUp drafts a GST-correct quote, turns it into an invoice with a UPI QR code, and sends polite payment reminders on WhatsApp.
+
+## What it does
+
+- **Voice or text, English or Hindi.** Say "Website for Priya Sharma, ₹30,000 plus GST" or "प्रिया के लिए वेबसाइट बीस हज़ार रुपये" and get a draft quote.
+- **GST done right.** "Plus GST" and "with GST" on the same quote, per-item rates (0, 5, 18, 40%), CGST + SGST or IGST by state, totals rounded to the rupee.
+- **Quote and invoice in English or हिन्दी.** The client chooses the language of the document.
+- **Invoice with a UPI QR code.** Clients pay with Google Pay, PhonePe, Paytm or any UPI app; bank details optional.
+- **Payments tab.** Unpaid, overdue and paid invoices, part payments and balance due.
+- **Polite reminders.** Gentle, firm and final messages in English or Hindi, sent on WhatsApp with a tap-to-pay link.
+
+## How the AI is kept honest
+
+- Speech: Sarvam AI (saaras:v4), with Hindi numbers like "डेढ़ लाख" converted to digits.
+- Drafting: Sarvam AI (sarvam-105b), with Claude Haiku as an automatic backup.
+- Every draft is checked in code: missing prices, changed numbers, "with GST" vs "plus GST", weekly counts. If a check fails, the AI is asked again.
+- Hindi descriptions are read by both AIs and their totals compared.
+- All tax maths is done in code, never by the AI.
+
+## Built with
+
+Next.js 16, React 19, Tailwind CSS 4, shadcn/ui, Sarvam AI, Anthropic Claude.
+
+## Run it locally
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Create `.env.local` with `SARVAM_API_KEY` and `ANTHROPIC_API_KEY`, then open http://localhost:3000.
